@@ -227,7 +227,7 @@ param_set_for <- function(scenario, parms_here) {
 make_base_pair <- function(scenario, with_reference = TRUE) {
   bp <- setup_scenario_pair(model, scen, scenario)
   if (!is.null(fitted_params))
-    bp$treatment <- apply_fitted_params(bp$treatment, fitted_params,
+    bp <- apply_fitted_params(bp, fitted_params,
                                         model, scenario, verbose = FALSE)
   if (with_reference) {
     b <- spinup_equilibrium(bp$baseline, max_time = eq_max_time, verbose = FALSE)

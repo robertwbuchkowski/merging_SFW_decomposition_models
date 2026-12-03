@@ -52,6 +52,10 @@ if (do_spinup) {
     for (scenario in names(scen)) {
       cat("\n==== SPIN-UP:", model, "/", scenario, "====\n")
       pair <- setup_scenario_pair(model, scen, scenario)
+      # fitted values in both arms (the no-animal soil depends on the fitted
+      # non-trophic slopes when nontrophic_ref_frac > 0)
+      if (use_fitted_params)
+        pair <- apply_fitted_params(pair, fitted_params, model, scenario)
 
       # constant-forcing baseline equilibrium: warm start for the seasonal spin-up
       pair$baseline <- spinup_equilibrium(pair$baseline)
@@ -66,8 +70,6 @@ if (do_spinup) {
       # treatment: optional (fitted animal parameters applied first)
       if (do_treatment) {
         cat("\n--- Treatment dynamic spin-up ---\n")
-        if (use_fitted_params)
-          pair$treatment <- apply_fitted_params(pair$treatment, fitted_params, model, scenario)
         pair$treatment <- spinup_equilibrium(pair$treatment,
                                              warm_start = pair$baseline$init_state_spin)
         dyn_t <- if (use_newton) dynamic_spinup_newton(pair$treatment)

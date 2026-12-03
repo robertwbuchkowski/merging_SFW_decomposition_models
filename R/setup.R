@@ -409,16 +409,32 @@ nontrophic_effect_params <- c("slope_pint_det_k_frag_litter",
 # with all non-trophic effect parameters (the _pint slopes + k_exudate_slope)
 # set to 0, so animals act ONLY through their trophic fluxes. Works on a
 # single setup object OR on a list(treatment=, baseline=) pair.
+# When nontrophic_ref_frac > 0 the default k_b / k_frag_litter apply at the
+# reference biomass, so the soil WITHOUT the animal has a different rate. With
+# the slope switched off, the rate is first fixed at that no-animal value
+# (folded into k_b / k_frag_litter), so the treatment differs from the
+# no-animal baseline only through feeding. For a pair only the treatment is
+# changed: the baseline is the real no-animal soil. With nontrophic_ref_frac = 0
+# this is the same as simply setting the slopes to 0.
 zero_nontrophic_effects <- function(obj, params = nontrophic_effect_params, verbose = TRUE) {
   if (!is.null(obj$treatment) && !is.null(obj$baseline)) {   # a scenario pair
     obj$treatment <- zero_nontrophic_effects(obj$treatment, params, verbose)
-    obj$baseline  <- zero_nontrophic_effects(obj$baseline,  params, verbose = FALSE)
     return(obj)
   }
+  p   <- obj$parms
+  num <- function(x) if (is.null(x)) 0 else x
+  frac <- num(p$nontrophic_ref_frac)
+  if ("k_b_slope_pint" %in% params && !is.null(p$k_b))
+    obj$parms$k_b <- p$k_b * max(0.001,
+      1 - num(p$k_b_slope_pint) * frac * num(p$ref_biomass_Earthworm))
+  if ("slope_pint_det_k_frag_litter" %in% params && !is.null(p$k_frag_litter))
+    obj$parms$k_frag_litter <- p$k_frag_litter * max(0.001,
+      1 - num(p$slope_pint_det_k_frag_litter) * frac * num(p$ref_biomass_Detritivore))
   present <- intersect(params, names(obj$parms))
-  for (p in present) obj$parms[[p]] <- 0
+  for (pp in present) obj$parms[[pp]] <- 0
   if (verbose)
-    message("non-trophic effects OFF: set ", paste(present, collapse = ", "), " = 0")
+    message("non-trophic effects OFF: set ", paste(present, collapse = ", "), " = 0",
+            if (frac > 0) " (k_b / k_frag_litter held at their no-animal values)" else "")
   obj
 }
 # old names, kept so earlier scripts still run

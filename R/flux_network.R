@@ -215,11 +215,12 @@ flux_network_scenario <- function(model, scenario, scen, fitted = NULL,
                                   pair = NULL, verbose = FALSE) {
   if (model != "millennial") stop("flux_network_scenario() supports the millennial model only")
   if (is.null(pair)) pair <- setup_scenario_pair(model, scen, scenario)
+  # fitted values go into both arms BEFORE the baseline equilibrium: with
+  # nontrophic_ref_frac > 0 the no-animal soil depends on the fitted slopes
+  if (!is.null(fitted))
+    pair <- apply_fitted_params(pair, fitted, model, scenario, verbose = verbose)
   if (is.null(pair$baseline$init_state_spin))
     pair$baseline <- spinup_equilibrium(pair$baseline, verbose = verbose)
-  if (!is.null(fitted))
-    pair$treatment <- apply_fitted_params(pair$treatment, fitted, model, scenario,
-                                          verbose = verbose)
   if (is.null(pair$treatment$init_state_spin))
     pair$treatment <- spinup_equilibrium(pair$treatment,
                                          warm_start = pair$baseline$init_state_spin,

@@ -209,10 +209,32 @@ fit_animal_params <- function(treatment, baseline,
   if (do_effect && (is.null(effect_param) || is.na(effect_param)))
     stop("Effect fitting requested but no effect_param for ", animal, " - pass effect_param=.")
 
-  # baseline equilibrium (animal params do not affect it) -- compute once
+  # baseline (no-animal) equilibrium. Feeding rates do not affect it, so it is
+  # normally computed once. BUT when nontrophic_ref_frac > 0 the default
+  # k_b / k_frag_litter apply at the reference biomass, and the no-animal soil
+  # runs at k * (1 - slope * ref): the baseline then depends on the effect
+  # slope being fitted, and is re-solved at every trial slope (otherwise the
+  # effect would be measured against a no-animal soil with the wrong slope).
+  ref_bio <- c(k_b_slope_pint = "ref_biomass_Earthworm",
+               slope_pint_det_k_frag_litter = "ref_biomass_Detritivore")
+  num0 <- function(x) if (is.null(x)) 0 else x
+  baseline_moves <- do_effect && effect_param %in% names(ref_bio) &&
+    num0(treatment$parms$nontrophic_ref_frac) *
+      num0(treatment$parms[[ ref_bio[[effect_param]] ]]) != 0
+  if (baseline_moves) {
+    baseline$parms[[effect_param]] <- treatment$parms[[effect_param]]
+    baseline$init_state_spin <- NULL
+  }
   if (is.null(baseline$init_state_spin))
     baseline <- spinup_equilibrium(baseline, max_time = max_time, stol = stol, verbose = FALSE)
-  base_eq <- baseline$init_state_spin
+  base_eq  <- baseline$init_state_spin
+  base_eq0 <- base_eq                       # warm start for re-solving the baseline
+  base_at  <- function(val) {               # baseline equilibrium at slope `val`
+    if (!baseline_moves) return(base_eq)
+    b <- baseline; b$parms[[effect_param]] <- val
+    spinup_equilibrium(b, warm_start = base_eq0, max_time = max_time,
+                       stol = stol, verbose = FALSE)$init_state_spin
+  }
 
   # Equilibrium evaluator for the treatment. EVERY evaluation starts from the
   # SAME state: the baseline equilibrium for the shared pools plus the animal at
@@ -222,12 +244,15 @@ fit_animal_params <- function(treatment, baseline,
   # regrowth from ~0 is so slow that the steady-state test is met in a false
   # "microbe-free" state. Chained warm starts then carry that false state into
   # the next trials and the calibration lands on the wrong feeding rate.
-  ref_start <- treatment$working_state
-  shared0   <- intersect(names(ref_start), names(base_eq))
-  ref_start[shared0] <- base_eq[shared0]
+  start_from <- function(beq) {
+    rs <- treatment$working_state
+    sh <- intersect(names(rs), names(beq))
+    rs[sh] <- beq[sh]
+    rs
+  }
   last_conv <- TRUE
   eq_now <- function() {
-    sp <- spinup_equilibrium(treatment, warm_start = ref_start,
+    sp <- spinup_equilibrium(treatment, warm_start = start_from(base_eq),
                              max_time = max_time, stol = stol, verbose = FALSE)
     last_conv <<- isTRUE(sp$spin_info$converged)
     sp$init_state_spin
@@ -263,6 +288,7 @@ fit_animal_params <- function(treatment, baseline,
     if (do_effect) {
       fe <- function(val) {
         treatment$parms[[effect_param]] <<- val
+        base_eq <<- base_at(val)            # unchanged unless the baseline moves
         unname(effect_of(eq_now())) - target_effect_pct
       }
       e0 <- treatment$parms[[effect_param]]
@@ -277,6 +303,7 @@ fit_animal_params <- function(treatment, baseline,
                                                         conditionMessage(e)); NA_real_ })
         if (is.finite(roote)) treatment$parms[[effect_param]] <- roote
       }
+      base_eq <- base_at(treatment$parms[[effect_param]])   # match the kept slope
     }
 
     eq  <- eq_now()
@@ -506,7 +533,16 @@ load_fitted_params <- function(file = "Results/fitted_animal_params.csv",
 # for a given MODEL and scenario. Matching is BY MODEL first, then scenario, so
 # each model gets its own fitted parameters. Returns the object unchanged (with
 # a message) if no saved fit matches.
+# Pass a scenario PAIR (list(treatment=, baseline=)) to set the values in both
+# arms. The baseline needs the fitted non-trophic slopes whenever
+# nontrophic_ref_frac > 0: the no-animal soil then runs at
+# k * (1 - slope * ref) (feeding rates have no effect there, as it has no animals).
 apply_fitted_params <- function(obj, fitted, model, scenario, verbose = TRUE) {
+  if (!is.null(obj$treatment) && !is.null(obj$baseline)) {   # a scenario pair
+    obj$treatment <- apply_fitted_params(obj$treatment, fitted, model, scenario, verbose)
+    obj$baseline  <- apply_fitted_params(obj$baseline,  fitted, model, scenario, verbose = FALSE)
+    return(obj)
+  }
   if (is.null(fitted) || !nrow(fitted)) {
     if (verbose) message("  no fitted-parameter table supplied -- parms unchanged")
     return(obj)

@@ -51,13 +51,15 @@ for (model in models) {
 
     pair <- setup_scenario_pair(model, scen, scenario)
 
+    # apply the calibrated animal feeding/effect parameters to both arms (the
+    # no-animal soil depends on the fitted non-trophic slopes when
+    # nontrophic_ref_frac > 0; feeding rates have no effect without animals)
+    if (use_fitted_params) {
+      pair <- apply_fitted_params(pair, fitted_params, model, scenario)
+    }
+
     # baseline equilibrium: the no-animal reference every effect is measured against
     pair$baseline <- spinup_equilibrium(pair$baseline)
-
-    # apply the calibrated animal feeding/effect parameters to the treatment arm
-    if (use_fitted_params) {
-      pair$treatment <- apply_fitted_params(pair$treatment, fitted_params, model, scenario)
-    }
 
     # treatment equilibrium + a quick print of the animal biomass reached
     if (is.null(pair$treatment$init_state_spin))

@@ -187,7 +187,7 @@ if (FALSE) {
   plot_animal_scan(sc, target_biomass = pair$treatment$working_state[a], log_x = TRUE)
   
   # Add in the fitted parameter:
-  pair$treatment <- apply_fitted_params(pair$treatment, load_fitted_params(file.path(res_dir, "fitted_animal_params.csv")), model, scenario)
+  pair <- apply_fitted_params(pair, load_fitted_params(file.path(res_dir, "fitted_animal_params.csv")), model, scenario)
   
   grid <- fit_param_grid(pair$treatment$parms[[spec$effect_param]], buffer = 2, n = 15, scale = "linear")
   
