@@ -6,10 +6,10 @@
 # fitted at in Scripts/1):
 #   baseline equilibrium (no animals) -> apply the fitted animal parameters ->
 #   treatment equilibrium (with animals) -> treatment equilibrium with the
-#   trait-mediated indirect effects switched off -> effects per pool:
+#   non-trophic effects switched off -> effects per pool:
 #     total        all pathways on
-#     tmii         TRAIT-MEDIATED INDIRECT effect = total - direct_dmii
-#     direct_dmii  trait-mediated indirect effects off (direct + density-mediated)
+#     nontrophic   NON-TROPHIC effect = total - trophic
+#     trophic      TROPHIC effect: non-trophic effects switched off
 #   -> carbon flux networks with and without animals.
 # The seasonal spin-up used by the invasion runs is in Scripts/3.
 #
@@ -69,29 +69,29 @@ for (model in models) {
     cat("\nEquilibrium animal biomass (", model, "/", scenario, "):\n", sep = "")
     print(round(eq_t[animals], 4))
 
-    # re-equilibrate with the trait-mediated indirect effects switched off
-    # (_pint / exudate slopes zeroed): the animal then acts through direct
-    # feeding AND density-mediated indirect effects only ("direct_dmii")
-    pair2     <- zero_indirect_effects(pair)
-    eq_direct <- spinup_equilibrium(pair2$treatment,
+    # re-equilibrate with the non-trophic effects switched off
+    # (_pint / exudate slopes zeroed): the animal then acts through its
+    # trophic effects only ("trophic")
+    pair2     <- zero_nontrophic_effects(pair)
+    eq_trophic <- spinup_equilibrium(pair2$treatment,
                                     warm_start = pair2$baseline$init_state_spin)$init_state_spin
 
     # effects vs the baseline equilibrium, per pool:
     #   total        all pathways on
-    #   direct_dmii  trait-mediated indirect effects off (direct + density-mediated)
-    #   tmii         TRAIT-MEDIATED INDIRECT effect = total - direct_dmii
+    #   trophic      non-trophic effects off
+    #   nontrophic   NON-TROPHIC effect = total - trophic
     eff_total  <- compare_vectors(eq_t,      pair$baseline$init_state_spin)
-    eff_dd     <- compare_vectors(eq_direct, pair$baseline$init_state_spin)
-    eff_tmii   <- eff_total
-    stopifnot(identical(eff_total$name, eff_dd$name))
-    eff_tmii$treatment  <- NA_real_          # a difference of effects, not a state
-    eff_tmii$difference <- eff_total$difference - eff_dd$difference
-    eff_tmii$percent_change <- 100 * eff_tmii$difference / eff_total$baseline
+    eff_trophic     <- compare_vectors(eq_trophic, pair$baseline$init_state_spin)
+    eff_nontrophic   <- eff_total
+    stopifnot(identical(eff_total$name, eff_trophic$name))
+    eff_nontrophic$treatment  <- NA_real_          # a difference of effects, not a state
+    eff_nontrophic$difference <- eff_total$difference - eff_trophic$difference
+    eff_nontrophic$percent_change <- 100 * eff_nontrophic$difference / eff_total$baseline
     animal_eq_effect[[length(animal_eq_effect) + 1]] <- rbind(
       cbind(eff_total, model = model, scenario = scenario, type = "total"),
-      cbind(eff_tmii,  model = model, scenario = scenario, type = "tmii"),
-      cbind(eff_dd,    model = model, scenario = scenario, type = "direct_dmii"))
-    rm(pair2, eq_direct, eff_total, eff_dd, eff_tmii)
+      cbind(eff_nontrophic,  model = model, scenario = scenario, type = "nontrophic"),
+      cbind(eff_trophic,    model = model, scenario = scenario, type = "trophic"))
+    rm(pair2, eq_trophic, eff_total, eff_trophic, eff_nontrophic)
 
     # carbon flux network at both equilibria + the change
     # (Results/figures/flux_network_*.png, flux table alongside as .csv)
@@ -109,20 +109,20 @@ animal_eq_effect <- do.call("rbind", animal_eq_effect)
 save_flux_network_deltas(flux_nets, "Results/figures/flux_network_change_all_scenarios.png")
 
 # introductory figure: how the model is wired (every flux, no values), with
-# dashed lines from each animal to the flux its trait-mediated indirect
+# dashed lines from each animal to the flux its non-trophic
 # effect acts on
 save_flux_network_wiring("Results/figures/flux_network_wiring.png")
 write_csv(animal_eq_effect, "Results/animal_eq_effect.csv")
 
 #------------------------------------------------------------------------#
-# summary table: total and trait-mediated indirect effect, one row per scenario ----
+# summary table: total and non-trophic effect, one row per scenario ----
 #------------------------------------------------------------------------#
 # For each scenario the animal effect on TOTAL soil + root C is the net change
 # summed over the shared pools (difference = treatment - baseline; animal
-# biomass pools have no baseline so are NA and excluded). "direct_dmii" repeats
-# this with the trait-mediated indirect effects (_pint / exudate slopes)
-# switched off: the direct plus density-mediated indirect effects. The
-# trait-mediated indirect effect (tmii) is total - direct_dmii; pct_tmii is its
+# biomass pools have no baseline so are NA and excluded). "trophic" repeats
+# this with the non-trophic effects (_pint / exudate slopes)
+# switched off: the trophic effects. The
+# non-trophic effect (nontrophic) is total - trophic; pct_nontrophic is its
 # share of the total effect.
 animal_effect_summary <- animal_eq_effect %>%
   filter(!is.na(difference)) %>%                       # shared soil/root pools only
@@ -132,9 +132,9 @@ animal_effect_summary <- animal_eq_effect %>%
   pivot_wider(names_from = type, values_from = effect) %>%
   transmute(model, scenario,
             total_effect_gCm2       = signif(total, 2),
-            tmii_effect_gCm2        = signif(tmii, 2),
-            pct_tmii_of_total       = signif(100 * tmii / total, 2),
-            direct_dmii_effect_gCm2 = signif(direct_dmii, 2),
+            nontrophic_effect_gCm2        = signif(nontrophic, 2),
+            pct_nontrophic_of_total       = signif(100 * nontrophic / total, 2),
+            trophic_effect_gCm2 = signif(trophic, 2),
             pct_total_of_baseline = signif(100 * total / baseline, 2))
 
 write_csv(animal_effect_summary, "Results/animal_effect_summary.csv")

@@ -211,7 +211,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
   dists <- list()
   for (p in ps$pnames) {
     d0 <- parms_here[[p]]
-    if (!is.finite(d0) || d0 == 0) next
+    if (!is.finite(d0) || (d0 == 0 && !p %in% names(uniform_params))) next
     ds <- up_distribution(scenario, p, d0)
     if (is.finite(ds$lo) && is.finite(ds$hi) && ds$hi > ds$lo) dists[[p]] <- ds
   }
@@ -261,10 +261,10 @@ run_sobol_scenario <- function(scenario, si = 1) {
   }
   si_tab$scenario  <- scenario
   si_tab$is_animal <- si_tab$factor %in% ps$animal
-  si_tab$label     <- pretty_param(si_tab$factor)
+  si_tab$label     <- pretty_param(si_tab$factor, scenario)
   pawn$scenario    <- scenario
   pawn$is_animal   <- pawn$parameter %in% ps$animal
-  pawn$label       <- pretty_param(pawn$parameter)
+  pawn$label       <- pretty_param(pawn$parameter, scenario)
 
   # realism filter, reported separately (option A): A and B rows
   YAB <- Y[seq_len(2 * N), , drop = FALSE]
@@ -340,7 +340,7 @@ plot_sobol_indices <- function(ind, summ, output_use = "pct", n_top = 10) {
                   orientation = "y", colour = "grey30", linewidth = 0.3) +
     geom_text(data = lab, aes(x = Inf, y = -Inf, label = txt), inherit.aes = FALSE,
               hjust = 1.02, vjust = -0.6, size = 2.6, colour = "grey30") +
-    facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
     scale_fill_manual(values = c(`other.Total effect (ST)` = "#9ecae1", `other.First order (S)` = "#2171b5",
                                  `animal.Total effect (ST)` = "#fdae6b", `animal.First order (S)` = "#d94801"),
@@ -375,7 +375,7 @@ plot_pawn <- function(pw, n_top = 20, output_use = "pct") {
     geom_vline(data = crit, aes(xintercept = ks_crit), linetype = "dashed", colour = "grey50") +
     geom_segment(aes(x = 0, xend = pawn_median, yend = key), linewidth = 0.6) +
     geom_point(size = 2) +
-    facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
     scale_colour_manual(values = c(`TRUE` = "#d94801", `FALSE` = "#2171b5"),
                         labels = c(`TRUE` = "Animal parameter", `FALSE` = "Soil/plant parameter"),
@@ -407,7 +407,7 @@ plot_sobol_realism <- function(samples, summ, output_use = "pct") {
     stat_summary(fun = median, geom = "point", shape = 21, size = 2.2, fill = "white") +
     geom_text(data = lab, aes(x = 1.5, y = Inf, label = txt), inherit.aes = FALSE,
               vjust = 1.5, size = 2.8, colour = "grey30") +
-    facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_fill_manual(values = c("#9ecae1", "#2171b5"), name = NULL) +
     scale_x_discrete(labels = c("All", "Realistic")) +
     labs(x = NULL, y = if (output_use != "abs") "Animal effect on total soil + root C (% of no-animal value)" else

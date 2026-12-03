@@ -3,15 +3,14 @@
 #------------------------------------------------------------------------#
 # Propagates parameter uncertainty to the headline result: the equilibrium
 # animal effect on total soil + root C, per scenario:
-#   total   all pathways on (treatment - baseline)
-#   tmii    TRAIT-MEDIATED INDIRECT effect = total minus the effect with the
-#           trait-mediated indirect effects switched off. The latter
-#           (direct_dmii in the outputs) is the direct effect PLUS the
-#           density-mediated indirect effects.
+#   total       all pathways on (treatment - baseline)
+#   nontrophic  NON-TROPHIC effect = total minus the effect with the
+#               non-trophic effects switched off (the TROPHIC effect,
+#               "trophic" in the outputs).
 # All parameters of the scenario (param_set_for(): general, scenario-specific
 # and animal; the same set as the Sobol' analysis, Scripts/6) are sampled
 # JOINTLY by Latin hypercube; every sample is solved to its equilibrium
-# (baseline, treatment, treatment with trait-mediated indirect effects off).
+# (baseline, treatment, treatment with non-trophic effects off).
 # EQUILIBRIUM under constant mean climate forcing (~1 s per sample: 3
 #   equilibria; 2000 samples x 4 scenarios ~2 CPU-hours, divided by n_cores).
 #
@@ -41,7 +40,7 @@
 #
 # Outputs (Results/):
 #   animal_effect_table.csv                   manuscript table: total and
-#        trait-mediated indirect effects at default values and as median
+#        non-trophic effects at default values and as median
 #        (95% interval) over the rarefied ACCEPTED samples, N and % accepted,
 #        two significant figures
 #   animal_effect_table_supplement.csv        the same over the rarefied ALL
@@ -168,7 +167,7 @@ cat("\nHeadline animal effect with propagated parameter uncertainty (g C m-2),",
 print(up$summary %>% filter(subset == "accepted (rarefied)") %>%
         transmute(scenario, n, pct_accepted = round(pct_accepted_of_draws),
                   total  = sprintf("%.1f (%.1f to %.1f)", total_median, total_q025, total_q975),
-                  tmii   = sprintf("%.1f (%.1f to %.1f)", tmii_median, tmii_q025, tmii_q975),
+                  nontrophic   = sprintf("%.1f (%.1f to %.1f)", nontrophic_median, nontrophic_q025, nontrophic_q975),
                   p_sign_as_default = round(p_sign_as_default, 3)),
       row.names = FALSE)
 
@@ -176,22 +175,22 @@ print(up$summary %>% filter(subset == "accepted (rarefied)") %>%
 # samples (dashed outline, the Sobol' subsetting); solid line = all-default
 # effect; shaded band = central 95% of the rarefied accepted samples (the same
 # numbers as the manuscript table).
-eff_lab <- c(total = "Total", tmii = "Trait-mediated indirect")
+eff_lab <- c(total = "Total", nontrophic = "Non-trophic")
 long <- up$samples %>% filter(converged == 1) %>%
-  select(scenario, rarefied, rarefied_converged, total, tmii) %>%
-  pivot_longer(c(total, tmii), names_to = "effect", values_to = "value")
+  select(scenario, rarefied, rarefied_converged, total, nontrophic) %>%
+  pivot_longer(c(total, nontrophic), names_to = "effect", values_to = "value")
 long_acc <- long %>% filter(rarefied)
 long_all <- long %>% filter(rarefied_converged)
 bands <- up$summary %>% filter(subset == "accepted (rarefied)") %>%
   transmute(scenario,
             total_lo = total_q025, total_hi = total_q975, total_def = total_default,
-            tmii_lo = tmii_q025, tmii_hi = tmii_q975, tmii_def = tmii_default) %>%
+            nontrophic_lo = nontrophic_q025, nontrophic_hi = nontrophic_q975, nontrophic_def = nontrophic_default) %>%
   pivot_longer(-scenario, names_to = c("effect", ".value"), names_sep = "_")
 acc_txt <- up$diagnostics %>%
   transmute(scenario, lab = sprintf("accepted %d of %d draws (%.0f%%); %d used",
                                     n_accepted, n_samples, pct_accepted_of_draws, n_rarefied)) %>%
-  tidyr::crossing(effect = c("total", "tmii"))
-# total effect first, trait-mediated indirect effect second
+  tidyr::crossing(effect = c("total", "nontrophic"))
+# total effect first, non-trophic effect second
 fix_eff  <- function(d) mutate(d, effect = factor(unname(eff_lab[effect]), levels = unname(eff_lab)))
 long_acc <- fix_eff(long_acc); long_all <- fix_eff(long_all)
 bands    <- fix_eff(bands);    acc_txt  <- fix_eff(acc_txt)
@@ -205,7 +204,8 @@ p_up <- ggplot(long_acc, aes(value, fill = effect, colour = effect)) +
   geom_vline(xintercept = 0, linetype = "dotted", colour = "grey40") +
   geom_text(data = acc_txt, aes(x = Inf, y = Inf, label = lab), inherit.aes = FALSE,
             hjust = 1.05, vjust = 1.5, size = 2.8, colour = "grey30") +
-  facet_wrap(~ scenario + effect, scales = "free", ncol = 2, labeller = scenario_labeller) +
+  facet_wrap(vars(scenario = order_scenarios(scenario), effect), scales = "free", ncol = 2,
+             labeller = scenario_labeller) +
   scale_fill_manual(values = eff_col, name = "Effect") +
   scale_colour_manual(values = eff_col, name = "Effect") +
   labs(x = expression("Animal effect on total soil + root C (g C m"^-2*")"),

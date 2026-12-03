@@ -104,6 +104,13 @@ millennial_model_wplant <- function(time, state, parms){
   psi_matric                   <- parms[["psi_matric"]]
   root_dormancy_temp           <- parms[["root_dormancy_temp"]]
   slope_pint_det_k_frag_litter <- parms[["slope_pint_det_k_frag_litter"]]
+  # NON-TROPHIC effect reference: the default rate parameters (k_b,
+  # k_frag_litter) apply at an animal biomass of nontrophic_ref_frac x the
+  # animal's equilibrium (input) biomass (ref_biomass_*, set by setup_model()).
+  # 0 (default) = the default rates describe a soil WITHOUT the animal.
+  nontrophic_ref_frac          <- if (is.null(parms[["nontrophic_ref_frac"]])) 0 else parms[["nontrophic_ref_frac"]]
+  ref_ew  <- nontrophic_ref_frac * (if (is.null(parms[["ref_biomass_Earthworm"]]))   0 else parms[["ref_biomass_Earthworm"]])
+  ref_det <- nontrophic_ref_frac * (if (is.null(parms[["ref_biomass_Detritivore"]])) 0 else parms[["ref_biomass_Detritivore"]])
   theta_opt                    <- parms[["theta_opt"]]
   winter_root_act_prop         <- parms[["winter_root_act_prop"]]
 
@@ -267,7 +274,10 @@ millennial_model_wplant <- function(time, state, parms){
     #------------------------------------------------------------------------#
     # Fragmentation of surface detritus into POM ----
     #------------------------------------------------------------------------#
-    fragmentation_litter   <- (k_frag_litter + k_frag_litter*slope_pint_det_k_frag_litter*Detritivore)  * Litter   # -> P
+    # non-trophic effect of detritivores, relative to the reference biomass
+    # ref_det (multiplier floored at 0.001 so the rate stays positive)
+    fragmentation_litter   <- k_frag_litter *
+      pmax(0.001, 1 + slope_pint_det_k_frag_litter * (Detritivore - ref_det)) * Litter   # -> P
     fragmentation_CWD      <- k_frag_CWD     * CWD      # -> P
 
     #------------------------------------------------------------------------#
@@ -336,7 +346,8 @@ millennial_model_wplant <- function(time, state, parms){
     # Aggregation fluxes ----
     #------------------------------------------------------------------------#
 
-    k_b_cur = pmax(0.001, k_b + Earthworm * k_b_slope_pint * k_b)
+    # non-trophic effect of earthworms, relative to the reference biomass ref_ew
+    k_b_cur = pmax(0.001, k_b * (1 + k_b_slope_pint * (Earthworm - ref_ew)))
 
     F_pa <- k_pa * S_wD * P   # Eq. 5
     F_a  <- k_b_cur  * S_wD * A   # Eq. 6

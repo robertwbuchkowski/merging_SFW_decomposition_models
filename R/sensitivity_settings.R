@@ -54,6 +54,13 @@ sweep_params <- c("k_frag_litter", "k_frag_CWD", "k_l", "k_b", "k_pa", "k_ma",
                   "p_c", "psi_matric", "lambda_mat", "k_a_min",
                   "alpha_pl", "alpha_lb", "K_pl", "K_lb", "p1", "p2", "K_ld",
                   "CUE_T", "p_a", "p_b", "k_mort_root_tree", "k_mort_root_herb")
+# Parameters drawn from a UNIFORM distribution on a fixed range instead of the
+# SD rule (they have no meaningful SD; their default may be 0):
+#   nontrophic_ref_frac  reference animal biomass for the non-trophic effects,
+#                        as a fraction of the equilibrium biomass (0-100%).
+#                        Added for scenarios with earthworms or detritivores.
+uniform_params <- list(nontrophic_ref_frac = c(0, 1))
+
 # rho_p (particle density) is deliberately NOT varied: it is close to constant
 # for mineral soils, and with porosity = 1 - BD / rho_p a wide range produces
 # impossible soils. Porosity uncertainty enters through bulk density (BD).
@@ -63,7 +70,8 @@ sweep_params <- c("k_frag_litter", "k_frag_CWD", "k_l", "k_b", "k_pa", "k_ma",
 #------------------------------------------------------------------------#
 # Pretty display names (code -> label); pretty_param() falls back to the code.
 param_labels <- c(
-  k_frag_litter = "Litter fragmentation", k_frag_CWD = "CWD fragmentation",
+  k_frag_litter = "Litter fragmentation",
+  nontrophic_ref_frac = "Reference biomass for non-trophic effects", k_frag_CWD = "CWD fragmentation",
   k_l = "LMWC leaching", k_b = "Aggregate breakdown", k_pa = "POC -> aggregate",
   k_ma = "MAOC -> aggregate",
   k_bd = "Microbial turnover", k_a_min = "Min. aeration factor",
@@ -102,6 +110,14 @@ param_labels <- c(
 # Model evaluation: pools, regime flags, solver horizon ----
 #------------------------------------------------------------------------#
 animal_pools <- c("Earthworm", "Detritivore", "RootHerb")
+
+# Animal names per scenario, used in parameter labels (pretty_param()): the
+# generic word in param_labels (name) is replaced by the scenario's animal.
+scenario_animal_names <- list(
+  Earthworms           = c(Earthworm = "Earthworm"),
+  Woodlice             = c(Detritivore = "Woodlouse"),
+  Microarthropods      = c(Detritivore = "Microarthropod"),
+  HerbivorousNematodes = c(`Root herbivore` = "Herbivorous nematode"))
 #   microbe_collapse : B in the treatment below collapse_rel x baseline
 #   kb_floor         : aggregate breakdown k_b*(1 + Earthworm*k_b_slope_pint) at
 #                      or below the model's 0.001 floor (breakdown switched off)

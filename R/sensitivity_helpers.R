@@ -15,8 +15,22 @@
 # pretty_param() ----
 #------------------------------------------------------------------------#
 # Used in: Scripts/4, 5 and 6 (labels in tables and figures)
-# Needs (set in R/sensitivity_settings.R): param_labels
-pretty_param <- function(x) ifelse(x %in% names(param_labels), param_labels[x], x)
+# Needs (set in R/sensitivity_settings.R): param_labels, scenario_animal_names
+# Display label of each parameter. With `scenario` (one value, or one per
+# element of x), the generic animal words in the label are replaced by the
+# animal of that scenario, e.g. "Detritivore mortality" -> "Woodlouse
+# mortality" in the Woodlice scenario.
+pretty_param <- function(x, scenario = NULL) {
+  lab <- ifelse(x %in% names(param_labels), param_labels[x], x)
+  if (is.null(scenario)) return(unname(lab))
+  scenario <- rep_len(as.character(scenario), length(lab))
+  for (i in seq_along(lab)) {
+    a <- scenario_animal_names[[scenario[i]]]
+    if (is.null(a)) next
+    for (g in names(a)) lab[i] <- sub(g, a[[g]], lab[i], fixed = TRUE)
+  }
+  unname(lab)
+}
 
 #------------------------------------------------------------------------#
 # param_bounds() ----
@@ -100,7 +114,9 @@ regime_flags <- function(eq_b, eq_t, parms) {
                          eq_t[mic] < collapse_rel * pmax(eq_b[mic], 1e-12)))
     f <- c(f, "microbe_collapse")
   if ("Earthworm" %in% names(eq_t)) {
-    kb <- parms$k_b + eq_t[["Earthworm"]] * parms$k_b_slope_pint * parms$k_b
+    ref <- (if (is.null(parms$nontrophic_ref_frac)) 0 else parms$nontrophic_ref_frac) *
+           (if (is.null(parms$ref_biomass_Earthworm)) 0 else parms$ref_biomass_Earthworm)
+    kb <- parms$k_b * (1 + parms$k_b_slope_pint * (eq_t[["Earthworm"]] - ref))
     if (is.finite(kb) && kb <= kb_floor) f <- c(f, "kb_floor")
   }
   paste(f, collapse = "+")
@@ -184,6 +200,12 @@ param_set_for <- function(scenario, parms_here) {
     s$parameter[s$parameter %in% names(parms_here)]
   } else character(0)
   s_here <- setdiff(s_here, seasonal_only_params)
+  # reference biomass of the non-trophic effects: only with earthworms or
+  # detritivores (root herbivores have their own exudation intercept and slope)
+  if ("nontrophic_ref_frac" %in% names(parms_here) &&
+      any(vapply(c("ref_biomass_Earthworm", "ref_biomass_Detritivore"),
+                 function(n) isTRUE(parms_here[[n]] > 0), logical(1))))
+    a_here <- unique(c(a_here, "nontrophic_ref_frac"))
   g_here <- setdiff(intersect(sweep_params, names(parms_here)), c(a_here, s_here))
   pnames <- unique(c(g_here, s_here, a_here))
   ptype  <- setNames(rep("general", length(pnames)), pnames)

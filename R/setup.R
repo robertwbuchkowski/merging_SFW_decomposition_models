@@ -148,6 +148,12 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
     off = off[off %in% names(init_state)]
   }
     
+  # reference biomass for the non-trophic effects (see nontrophic_ref_frac in
+  # config/millennial.yml): each animal's input (= fitted equilibrium) biomass,
+  # stored before any group is switched off so both arms of a scenario share it
+  for (a in intersect(c("Earthworm", "Detritivore"), names(init_state)))
+    parms[[paste0("ref_biomass_", a)]] <- unname(init_state[[a]])
+
   init_state[off] <- 0
 
   full_names    <- names(init_state)
@@ -205,11 +211,16 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
 # Display labels for figures live in R/compare_functions.R (pretty_scenario()).
 # Matching ignores case, spaces and punctuation. Unlisted names pass through.
 scenario_name_map <- c(
-  Earthworm      = "Earthworm",
-  Isopod         = "Macrofauna",
-  Microarthropod = "Mesofauna",
-  Mite           = "Mesofauna",
-  RootHerbivore  = "RootHerbivore")
+  Earthworm      = "Earthworms",
+  Isopod         = "Woodlice",
+  Woodlouse      = "Woodlice",
+  Microarthropod = "Microarthropods",
+  Mite           = "Microarthropods",
+  RootHerbivore  = "HerbivorousNematodes",
+  HerbivorousNematode = "HerbivorousNematodes",
+  # earlier code names (outputs saved before the rename)
+  Macrofauna     = "Woodlice",
+  Mesofauna      = "Microarthropods")
 
 rename_scenarios <- function(x) {
   key <- function(s) tolower(gsub("[^[:alnum:]]+", "", trimws(as.character(s))))
@@ -319,6 +330,12 @@ setup_scenario <- function(model, scenarios, scenario, animals = TRUE,
   s <- setup_model(model, off = off, param_overrides = sc$params,
                    init_overrides = if (is.null(sc$init)) list() else sc$init,
                    source_files = source_files, mode = mode)
+  # the non-trophic reference biomass only exists for animals that are part of
+  # the scenario (same value in the treatment and the no-animal baseline)
+  for (a in c("Earthworm", "Detritivore")) {
+    fl <- names(flag_pools)[vapply(flag_pools, function(p) a %in% p, logical(1))]
+    if (!length(fl) || !isTRUE(sc$flags[[fl]] == 1L)) s$parms[[paste0("ref_biomass_", a)]] <- 0
+  }
   s$scenario <- scenario
   s$arm      <- if (animals) "treatment" else "baseline"
   s
@@ -341,33 +358,36 @@ setup_scenario_pair <- function(model, scenarios, scenario, source_files = TRUE,
 }
 
 #------------------------------------------------------------------------#
-# Indirect-effect parameters ----
+# Non-trophic effect parameters ----
 #------------------------------------------------------------------------#
-# INDIRECT-EFFECT parameters. The animals affect soil pools in two ways
-#   (a) DIRECT   -- feeding fluxes (Fed_*), always on.
-#   (b) INDIRECT -- animals modify RATE parameters of the soil model. These are
-#       the animal-effect slopes zeroed by zero_indirect_effects():
+# NON-TROPHIC effect parameters. The animals affect soil pools in two ways
+#   (a) TROPHIC     -- feeding fluxes (Fed_*), faeces and carcasses, always on.
+#   (b) NON-TROPHIC -- animals modify RATE parameters of the soil model. These
+#       are the animal-effect slopes zeroed by zero_nontrophic_effects():
 #         slope_pint_det_k_frag_litter    detritivores -> litter fragmentation
 #         k_b_slope_pint                  earthworms   -> aggregate (k_b) loss
 #         k_exudate_slope                 root herbivores -> root exudation
-#       Setting all three to 0 leaves animals acting ONLY through direct feeding.
-indirect_effect_params <- c("slope_pint_det_k_frag_litter",
+#       Setting all three to 0 leaves animals acting ONLY through trophic effects.
+nontrophic_effect_params <- c("slope_pint_det_k_frag_litter",
                             "k_b_slope_pint",
                             "k_exudate_slope")
 
-# zero_indirect_effects(): return a copy of a setup object (or a scenario pair)
-# with all indirect-effect parameters (the _pint slopes + k_exudate_slope) set
-# to 0, so animals act ONLY through their direct feeding fluxes. Works on a
+# zero_nontrophic_effects(): return a copy of a setup object (or a scenario pair)
+# with all non-trophic effect parameters (the _pint slopes + k_exudate_slope)
+# set to 0, so animals act ONLY through their trophic fluxes. Works on a
 # single setup object OR on a list(treatment=, baseline=) pair.
-zero_indirect_effects <- function(obj, params = indirect_effect_params, verbose = TRUE) {
+zero_nontrophic_effects <- function(obj, params = nontrophic_effect_params, verbose = TRUE) {
   if (!is.null(obj$treatment) && !is.null(obj$baseline)) {   # a scenario pair
-    obj$treatment <- zero_indirect_effects(obj$treatment, params, verbose)
-    obj$baseline  <- zero_indirect_effects(obj$baseline,  params, verbose = FALSE)
+    obj$treatment <- zero_nontrophic_effects(obj$treatment, params, verbose)
+    obj$baseline  <- zero_nontrophic_effects(obj$baseline,  params, verbose = FALSE)
     return(obj)
   }
   present <- intersect(params, names(obj$parms))
   for (p in present) obj$parms[[p]] <- 0
   if (verbose)
-    message("indirect effects OFF: set ", paste(present, collapse = ", "), " = 0")
+    message("non-trophic effects OFF: set ", paste(present, collapse = ", "), " = 0")
   obj
 }
+# old names, kept so earlier scripts still run
+zero_indirect_effects  <- zero_nontrophic_effects
+indirect_effect_params <- nontrophic_effect_params

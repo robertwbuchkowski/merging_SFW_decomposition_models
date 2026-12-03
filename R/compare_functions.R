@@ -72,14 +72,22 @@ plot_pools <- unname(pool_names[!names(pool_names) %in% animal_pool_names])
 #   pretty_scenario(x)   code name -> display label (unknown names unchanged)
 #   scenario_labeller    use in facet_wrap(~scenario, labeller = scenario_labeller)
 scenario_labels <- c(
-  Earthworm     = "Earthworm",
-  Macrofauna    = "Macrofauna",
-  Mesofauna     = "Mesofauna",
-  RootHerbivore = "Root Herbivore")
+  Earthworms           = "Earthworms",
+  Woodlice             = "Woodlice",
+  Microarthropods      = "Microarthropods",
+  HerbivorousNematodes = "Herbivorous nematodes")
 
 pretty_scenario <- function(x)
   ifelse(as.character(x) %in% names(scenario_labels),
          scenario_labels[as.character(x)], as.character(x))
+
+# order_scenarios(): scenarios as a factor in the order of scenario_labels
+# (Earthworms, Woodlice, Microarthropods, Herbivorous nematodes), so figure
+# panels follow that order instead of the alphabet.
+order_scenarios <- function(x) {
+  x <- as.character(x); u <- unique(x)
+  factor(x, levels = c(intersect(names(scenario_labels), u), setdiff(u, names(scenario_labels))))
+}
 
 scenario_labeller <- function(labels) {
   lapply(labels, function(v) unname(pretty_scenario(v)))

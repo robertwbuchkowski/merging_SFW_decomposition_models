@@ -56,3 +56,14 @@ k_l: 0.0015
 # ---- Input partitioning ----
 p_a: 0.33
 p_b: 0.50
+
+# ---- Non-trophic effects of animals: reference biomass ----
+# The default k_b and k_frag_litter apply at an animal biomass of
+# nontrophic_ref_frac x the animal's equilibrium (input) biomass:
+#   0 = the default rates describe a soil WITHOUT the animal (earlier behaviour)
+#   1 = they describe a soil WITH the animal at its equilibrium biomass
+# Applies to earthworms (k_b_slope_pint) and detritivores
+# (slope_pint_det_k_frag_litter), not to root herbivores (whose exudation
+# intercept and slope are given separately). Varied 0-1 (uniform) in the
+# uncertainty and Sobol' analyses.
+nontrophic_ref_frac: 0

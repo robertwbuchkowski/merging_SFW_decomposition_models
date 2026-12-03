@@ -26,7 +26,7 @@
 #   save_flux_network(net, file)          -> PNG sized for the panels (+ .csv)
 #   plot_flux_network_wiring() / save_flux_network_wiring(file)
 #                                         -> how the model is wired: every flux,
-#                                            no values, trait-mediated links dashed
+#                                            no values, non-trophic links dashed
 #   plot_flux_network_deltas(nets) / save_flux_network_deltas(nets, file)
 #                                         -> change panels of several scenarios,
 #                                            one panel per scenario
@@ -37,8 +37,8 @@
 #   source("R/flux_network.R")             # plus the usual R/ helpers
 #   scen <- read_scenarios("Data/scenarios.xlsx")
 #   fit  <- load_fitted_params("Results/fitted_animal_params.csv")
-#   net  <- flux_network_scenario("millennial", "RootHerbivore", scen, fit)
-#   save_flux_network(net, "Results/figures/flux_network_RootHerbivore.png")
+#   net  <- flux_network_scenario("millennial", "HerbivorousNematodes", scen, fit)
+#   save_flux_network(net, "Results/figures/flux_network_HerbivorousNematodes.png")
 #   plot_flux_network(net, panels = "delta")          # change only
 
 #------------------------------------------------------------------------#
@@ -138,6 +138,18 @@
   n <- .flux_nodes; n$y <- n$y * y_scale
   if (y_scale < 1) n$y[n$pool == "Earthworm"] <- n$y[n$pool == "Earthworm"] - 0.35
   n
+}
+
+# animal box labels per scenario (the generic "Detritivores" / "Root
+# herbivores" become the scenario's animal)
+.scenario_node_labels <- list(
+  Woodlice             = c(Detritivore = "Woodlice"),
+  Microarthropods      = c(Detritivore = "Microarthropods"),
+  HerbivorousNematodes = c(RootHerb    = "Herb. nematodes"))
+.relabel_nodes <- function(nodes, scenario) {
+  m <- if (is.null(scenario)) NULL else .scenario_node_labels[[scenario]]
+  for (p in names(m)) nodes$label[nodes$pool == p] <- m[[p]]
+  nodes
 }
 
 .flux_node_fill <- c(plant = "#d9ead3", detritus = "#f4e3c1", animal = "#fbd5b5",
@@ -386,7 +398,7 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
 
 # .flux_network_layers(): the drawing data (arrow paths, value labels, boxes,
 # stub texts) for the requested panels of one scenario. panel_names renames
-# panels, e.g. c(delta = "Earthworm") for the multi-scenario figure.
+# panels, e.g. c(delta = "Earthworms") for the multi-scenario figure.
 .flux_network_layers <- function(net, panels, width, min_width, max_width,
                                  label_size, node_size, hw, hh, stub_len,
                                  panel_names = NULL, drop_zero = FALSE,
@@ -396,7 +408,7 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
   panel_lab <- c(baseline = "Without animals", animal = "With animals",
                  delta = "Change (with − without animals)")
   if (!is.null(panel_names)) panel_lab[names(panel_names)] <- panel_names
-  nodes <- .nodes_at(y_scale)
+  nodes <- .relabel_nodes(.nodes_at(y_scale), net$scenario)
   lim <- .flux_limits(hw, hh, stub_len, drop_inputs, y_scale)
   units_per_mm <- diff(lim$x) / (width * 25.4 * 0.94)
   char_w <- 0.66 * label_size * units_per_mm      # bold digits ~0.6 em + margin
@@ -561,7 +573,7 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
 .flux_limits <- function(hw = 1.45, hh = 0.5, stub_len = 1.1, drop_inputs = FALSE,
                          y_scale = 1) {
   n <- .nodes_at(y_scale)
-  top <- if (drop_inputs) max(n$y) + hh + 0.35 else max(n$y) + hh + stub_len + 0.8
+  top <- if (drop_inputs) max(n$y) + hh + 0.85 else max(n$y) + hh + stub_len + 0.8
   list(x = c(min(n$x) - hw - stub_len - 2.6, max(n$x) + hw + stub_len + 3.0),
        y = c(min(n$y) - hh - if (drop_inputs) 0.25 else 0.5, top))
 }
@@ -611,6 +623,8 @@ plot_flux_network_deltas <- function(nets, ncol = 1, width = 6.5,
                                      min_width = 0.25, max_width = 2.6,
                                      label_size = 2.1, node_size = 2.2,
                                      hw = 1.45, hh = 0.5, stub_len = 1.1, y_scale = 0.8,
+                                     general = TRUE, letters = TRUE,
+                                     general_name = "Model structure",
                                      title = NULL,
                                      subtitle = paste0("Change with minus without animals. Arrows: g C m\u207b\u00b2 yr\u207b\u00b9; ",
                                                        "boxes: g C m\u207b\u00b2 (% of no-animal stock).\n",
@@ -621,21 +635,70 @@ plot_flux_network_deltas <- function(nets, ncol = 1, width = 6.5,
   # fall into one unlabelled facet
   scen_lab <- unname(vapply(nets, function(n)
     if (exists("pretty_scenario")) unname(pretty_scenario(n$scenario)) else n$scenario, ""))
+  all_lab <- c(if (general) general_name, scen_lab)
+  if (letters) all_lab <- paste0("(", base::letters[seq_along(all_lab)], ") ", all_lab)
+  scen_lab <- if (general) all_lab[-1] else all_lab
   panel_w <- width / ncol
   Ls <- lapply(seq_along(nets), function(i)
     .flux_network_layers(nets[[i]], "delta", panel_w, min_width, max_width,
                          label_size, node_size, hw, hh, stub_len,
                          panel_names = setNames(scen_lab[i], "delta"),
                          drop_zero = TRUE, drop_inputs = TRUE, y_scale = y_scale))
-  L <- list(lim = Ls[[1]]$lim)
+  if (general)
+    Ls <- c(list(.flux_general_layers(all_lab[1], panel_w, label_size, node_size,
+                                      hw, hh, stub_len, y_scale)), Ls)
+  L <- list(lim = Ls[[length(Ls)]]$lim)
   for (nm in c("paths", "labs", "boxes", "stub_txt")) {
     d <- do.call(rbind, lapply(Ls, function(x) { v <- x[[nm]]; v$panel <- as.character(v$panel); v }))
-    d$panel <- factor(d$panel, levels = scen_lab)
+    d$panel <- factor(d$panel, levels = all_lab)
     if (nm == "paths") d$id <- paste(d$panel, d$id)   # ids unique across scenarios
     L[[nm]] <- d
   }
   .flux_network_ggplot(L, ncol, hw, hh, label_size, title, subtitle,
                        scale = min(1, panel_w / 13) * 1.35, panel_tag = TRUE)
+}
+
+# .flux_general_layers(): the "model structure" panel of the multi-scenario
+# change figure: every pool and every carbon flux of the model, in the same
+# packed layout, with NO values (it applies to all scenarios), so the change
+# panels can be compared against the full network. Grey: fluxes among soil
+# and plant pools; orange: feeding, faeces and carcasses of the animals.
+.flux_general_layers <- function(panel, width, label_size, node_size,
+                                 hw, hh, stub_len, y_scale) {
+  nodes <- .nodes_at(y_scale)
+  lim   <- .flux_limits(hw, hh, stub_len, TRUE, y_scale)
+  units_per_mm <- diff(lim$x) / (width * 25.4 * 0.94)
+  geo   <- .network_paths(hw, hh, y_scale)
+  animals <- nodes$pool[nodes$group == "animal"]
+  lw <- 0.45
+  paths <- do.call(rbind, lapply(seq_len(nrow(geo)), function(i) {
+    p <- geo$path[[i]]
+    data.frame(panel = panel, id = paste("g", geo$from[i], geo$to[i]), x = p$x, y = p$y,
+               lw = lw, col = if (geo$from[i] %in% animals || geo$to[i] %in% animals)
+                                "#d9822b" else "#5a5a5a")
+  }))
+  st <- .flux_stubs[.flux_stubs$kind != "IN", ]
+  stub_paths <- list(); stub_txt <- list()
+  for (j in seq_len(nrow(st))) {
+    s  <- st[j, ]; k <- match(s$pool, nodes$pool)
+    ex <- nodes$x[k] + s$dx * (hw + 0.12); ey <- nodes$y[k] + s$dy * (hh + 0.12)
+    fx <- ex + s$dx * stub_len;            fy <- ey + s$dy * stub_len
+    stub_paths[[j]] <- data.frame(panel = panel, id = paste("g stub", j), x = c(ex, fx),
+                                  y = c(ey, fy), lw = lw, col = "#5a5a5a")
+    stub_txt[[j]] <- data.frame(panel = panel, x = fx + s$dx * 0.15, y = fy + s$dy * 0.15,
+      label = c(CO2 = "CO\u2082", LEACH = "Leached")[[s$kind]],
+      hjust = if (s$dx > 0) 0 else if (s$dx < 0) 1 else 0.5,
+      vjust = if (s$dy > 0) 0 else if (s$dy < 0) 1 else 0.5, col = "#5a5a5a")
+  }
+  paths <- rbind(paths, do.call(rbind, stub_paths))
+  fits  <- (2 * hw - 0.2) / (0.62 * node_size * units_per_mm)
+  boxes <- data.frame(panel = panel, nodes, active = TRUE, text = nodes$label,
+                      tsize = node_size * pmin(1, fits / nchar(nodes$label)))
+  boxes$fill <- .flux_node_fill[boxes$group]
+  boxes$lty  <- "solid"; boxes$tcol <- "black"
+  labs <- data.frame(panel = character(0), label = character(0), col = character(0),
+                     x = numeric(0), y = numeric(0))
+  list(paths = paths, labs = labs, boxes = boxes, stub_txt = do.call(rbind, stub_txt), lim = lim)
 }
 
 # save_flux_network_deltas(): write plot_flux_network_deltas() to a PNG.
@@ -649,7 +712,8 @@ save_flux_network_deltas <- function(nets, file, ncol = 1, width = 6.5, dpi = 30
   lim  <- .flux_limits(hw, hh, stub_len, drop_inputs = TRUE, y_scale = y_scale)
   pw   <- width / ncol
   ph   <- pw * 0.94 * diff(lim$y) / diff(lim$x)
-  nrow <- ceiling(length(nets) / ncol)
+  n_panels <- length(nets) + if (isFALSE(list(...)$general)) 0 else 1
+  nrow <- ceiling(n_panels / ncol)
   dir.create(dirname(file), showWarnings = FALSE, recursive = TRUE)
   ggplot2::ggsave(file, p, width = width, height = 0.45 + (ph + 0.1) * nrow,
                   dpi = dpi, bg = "white", limitsize = FALSE)
@@ -662,14 +726,14 @@ save_flux_network_deltas <- function(nets, file, ncol = 1, width = 6.5, dpi = 30
 # Introductory figure: how the model is wired. One panel with every pool and
 # every carbon flux of the model (no values), in the same layout and style as
 # the flux-network figures, plus a DASHED line from each animal group to the
-# flux its trait-mediated indirect effect acts on:
+# flux its non-trophic effect acts on:
 #   detritivores    -> litter fragmentation (Litter -> POC)
 #   earthworms      -> aggregate breakdown (Aggregates -> POC and -> MAOC)
 #   root herbivores -> herbaceous root exudation (Herb roots -> LMWC)
 # Solid grey arrows: fluxes among soil and plant pools; orange: fluxes into
 # and out of the animals (feeding, faeces, carcasses). Sized for page width
 # (6.5 in), text ~6.5 pt. Needs no model output.
-.tmii_links <- data.frame(
+.nontrophic_links <- data.frame(
   animal = c("Detritivore", "Earthworm", "Earthworm", "RootHerb"),
   from   = c("Litter", "A", "A", "C_root_herb"),
   to     = c("P", "P", "M", "L"),
@@ -682,14 +746,14 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
                                      hw = 1.45, hh = 0.5, stub_len = 1.1,
                                      title = NULL,
                                      subtitle = paste0("Solid arrows: carbon fluxes (orange: feeding, faeces and ",
-                                                       "carcasses of the animals).\nDashed: trait-mediated ",
-                                                       "indirect effects of the animals on soil processes.")) {
+                                                       "carcasses of the animals).\nDashed: non-trophic ",
+                                                       "effects of the animals on soil processes.")) {
   nodes <- .nodes_at(1)
   lim   <- .flux_limits(hw, hh, stub_len)
   scale <- min(1, width / 13) * 1.35
   geo   <- .network_paths(hw, hh, 1)
   animals <- nodes$pool[nodes$group == "animal"]
-  col_flux <- "#5a5a5a"; col_anim <- "#d9822b"; col_tmii <- "#a6501a"
+  col_flux <- "#5a5a5a"; col_anim <- "#d9822b"; col_nontrophic <- "#a6501a"
 
   # carbon fluxes between pools
   paths <- do.call(rbind, lapply(seq_len(nrow(geo)), function(i) {
@@ -715,10 +779,10 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
   }
   stubs <- do.call(rbind, stubs); stub_txt <- do.call(rbind, stub_txt)
 
-  # dashed trait-mediated links: animal box -> a point on the affected flux
+  # dashed non-trophic links: animal box -> a point on the affected flux
   tm <- list(); tm_txt <- list()
-  for (j in seq_len(nrow(.tmii_links))) {
-    L  <- .tmii_links[j, ]
+  for (j in seq_len(nrow(.nontrophic_links))) {
+    L  <- .nontrophic_links[j, ]
     g  <- geo$path[[which(geo$from == L$from & geo$to == L$to)]]
     m  <- max(1, round(L$at * length(g$x)))
     tx <- g$x[m]; ty <- g$y[m]
@@ -730,7 +794,7 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
     py <- (1 - t)^2 * y0 + 2 * (1 - t) * t * cy + t^2 * ty
     out <- !(abs(px - x0) <= hw + 0.08 & abs(py - y0) <= hh + 0.08)
     px <- px[out]; py <- py[out]
-    tm[[j]] <- data.frame(id = paste("tmii", j), x = px, y = py)
+    tm[[j]] <- data.frame(id = paste("nontrophic", j), x = px, y = py)
     if (nzchar(L$label)) {
       h <- ceiling(length(px) * 0.5)
       tm_txt[[length(tm_txt) + 1]] <- data.frame(x = px[h], y = py[h], label = L$label)
@@ -750,9 +814,9 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
     ggplot2::geom_path(data = stubs, ggplot2::aes(x, y, group = id),
       colour = col_flux, linewidth = 0.55 * scale,
       arrow = grid::arrow(length = grid::unit(0.16 * scale, "cm"), type = "closed")) +
-    ggplot2::geom_path(data = tm, ggplot2::aes(x, y, group = id), colour = col_tmii,
+    ggplot2::geom_path(data = tm, ggplot2::aes(x, y, group = id), colour = col_nontrophic,
       linewidth = 0.6 * scale, linetype = "22") +
-    ggplot2::geom_point(data = ends, ggplot2::aes(x, y), colour = col_tmii,
+    ggplot2::geom_point(data = ends, ggplot2::aes(x, y), colour = col_nontrophic,
       fill = "white", shape = 21, size = 1.6 * scale, stroke = 0.7 * scale) +
     ggplot2::geom_rect(data = boxes,
       ggplot2::aes(xmin = x - hw, xmax = x + hw, ymin = y - hh, ymax = y + hh, fill = fill),
@@ -760,7 +824,7 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
     ggplot2::geom_text(data = boxes, ggplot2::aes(x, y, label = label),
       size = node_size, colour = "black") +
     ggplot2::geom_label(data = tm_txt, ggplot2::aes(x, y, label = label),
-      size = label_size * 0.9, colour = col_tmii, fontface = "italic", fill = "white",
+      size = label_size * 0.9, colour = col_nontrophic, fontface = "italic", fill = "white",
       label.size = 0, label.padding = grid::unit(0.05, "lines"), lineheight = 0.85) +
     ggplot2::geom_text(data = stub_txt,
       ggplot2::aes(x, y, label = label, hjust = hjust, vjust = vjust),

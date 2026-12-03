@@ -208,7 +208,7 @@ plot_followup_stacked <- function(model,
     geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey40") +
     geom_line(data = net, aes(x = years, y = change),
               inherit.aes = FALSE, linewidth = 0.6, linetype = "dashed") +
-    facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_fill_viridis_d() +
     labs(x = "Years after animals added", y = expression("Animal Effect (g C m"^-2*")"),
          fill = "Pool") +
@@ -228,8 +228,8 @@ plot_followup_stacked <- function(model,
 #
 #   eq_csv   the equilibrium effect table written by script 2. Columns used:
 #            name, difference (absolute change, g C m-2), scenario, type.
-#   eq_type  which effect to show at equilibrium: "total", "tmii" (trait-
-#            mediated indirect) or "direct_dmii" (direct + density-mediated).
+#   eq_type  which effect to show at equilibrium: "total", "nontrophic" or
+#            "trophic".
 read_eq_change <- function(eq_csv = "Results/animal_eq_effect.csv",
                            eq_type = "total") {
   if (!file.exists(eq_csv)) {
@@ -342,7 +342,7 @@ plot_followup_with_eq <- function(model,
         expand = expansion(mult = c(0.01, 0.02)))
   }
 
-  p + facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+  p + facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_fill_viridis_d(drop = FALSE) +
     labs(x = "Years after animals added  (eq = equilibrium)",
          y = expression("Animal Effect (g C m"^-2*")"), fill = "Pool") +

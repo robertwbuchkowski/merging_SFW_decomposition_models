@@ -171,7 +171,7 @@ for (model in models) {
 # model/scenario. Works directly from the saved Data/followup/*.rds files, so
 # this can be run later without re-running either loop above.
 # Example, one model/scenario:
-plot_followup_add("millennial", "RootHerbivore", by = NULL)
+plot_followup_add("millennial", "HerbivorousNematodes", by = NULL)
 
 dir.create("Results/figures", showWarnings = FALSE, recursive = TRUE)
 pdf("Results/figures/followup_trajectories.pdf", width = 8, height = 8)

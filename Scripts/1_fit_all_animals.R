@@ -177,7 +177,7 @@ cat("\nSaved animal_fit_summary_long.csv and animal_fit_feeding_rate_by_model.cs
 # returns an object plot_animal_scan() understands directly; the batch loop
 # above just flattens many such scans into one CSV.
 if (FALSE) {
-  model <- "millennial"; scenario <- "RootHerbivore"; a <- "RootHerb"
+  model <- "millennial"; scenario <- "HerbivorousNematodes"; a <- "RootHerb"
   pair <- setup_scenario_pair(model, scen, scenario)
   pair$baseline <- spinup_equilibrium(pair$baseline, verbose = FALSE)
   spec <- animal_fit_spec(a, model, scenario)

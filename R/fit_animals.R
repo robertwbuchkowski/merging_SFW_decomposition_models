@@ -83,10 +83,10 @@ animal_fit_defaults <- list(
 #   (L = low molecular weight C, positive).
 effect_pool_overrides <- list(
   millennial = list(
-    Macrofauna    = list(Detritivore = list(pool = "Litter", pct = -10)),
-    Mesofauna     = list(Detritivore = list(pool = "Litter", pct = -10)),
-    RootHerbivore = list(RootHerb    = list(pool = "L",      pct = +10)),
-    Earthworm     = list(Earthworm   = list(pool = "M",      pct = +10))
+    Woodlice             = list(Detritivore = list(pool = "Litter", pct = -10)),
+    Microarthropods      = list(Detritivore = list(pool = "Litter", pct = -10)),
+    HerbivorousNematodes = list(RootHerb    = list(pool = "L",      pct = +10)),
+    Earthworms           = list(Earthworm   = list(pool = "M",      pct = +10))
   )
 )
 
@@ -583,7 +583,7 @@ load_effect_targets <- function(file = "Data/effect_targets.csv") {
   if (!all(need %in% names(d)))
     stop("effect-target file needs columns: ", paste(need, collapse = ", "))
   if (exists("rename_scenarios", mode = "function"))
-    d$scenario <- rename_scenarios(d$scenario)        # e.g. Isopod -> Macrofauna
+    d$scenario <- rename_scenarios(d$scenario)        # e.g. Isopod -> Woodlice
   message("effect targets loaded from ", file, " (", nrow(d), " rows)")
   d
 }

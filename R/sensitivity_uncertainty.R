@@ -29,6 +29,11 @@ q_trunc_norm <- function(u, mean, sd, lo, hi) {
 # else CV = cv_default, reduced by a reported Min/Max), truncated to the
 # analysed range (+/- 2 SD, reported Min/Max, physical bounds).
 up_distribution <- function(scenario, p, d0) {
+  if (p %in% names(uniform_params)) {           # fixed range, uniform
+    r <- uniform_params[[p]]
+    return(list(dist = "uniform", lo = r[1], hi = r[2], centre = d0, spread = NA_real_,
+                cv = NA_real_, sd_source = "uniform", bound_hit = ""))
+  }
   s <- param_sd_info(scenario, p, d0)
   list(dist = "truncated normal", lo = s$lo, hi = s$hi, centre = s$centre,
        spread = s$sd, cv = s$cv, sd_source = s$source, bound_hit = s$bound_hit)
@@ -39,7 +44,9 @@ up_distribution <- function(scenario, p, d0) {
 #------------------------------------------------------------------------#
 # Used in: called by run_uncertainty_propagation_fn()
 # Inverse CDF of the sampling distribution from up_distribution() at u in (0,1).
-up_quantile <- function(u, ds) q_trunc_norm(u, ds$centre, ds$spread, ds$lo, ds$hi)
+up_quantile <- function(u, ds)
+  if (identical(ds$dist, "uniform")) ds$lo + u * (ds$hi - ds$lo) else
+    q_trunc_norm(u, ds$centre, ds$spread, ds$lo, ds$hi)
 
 #------------------------------------------------------------------------#
 # lhs_unit() ----
@@ -70,30 +77,30 @@ baseline_values <- function(eb, pools) {
 # Needs (set in R/sensitivity_settings.R): animal_pools, eq_max_time
 # Steady-state animal effects on total soil + root C for one parameter vector
 # (equilibria under constant mean forcing), plus the baseline values:
-#   total        treatment - baseline, all pathways on
-#   direct_dmii  treatment with the trait-mediated indirect effects switched
-#                off (zero_indirect_effects()) - baseline: the DIRECT effect
-#                PLUS the density-mediated indirect effects
-#   tmii         TRAIT-MEDIATED INDIRECT effect = total - direct_dmii
+#   total       treatment - baseline, all pathways on
+#   trophic     treatment with the non-trophic effects switched off
+#               (zero_nontrophic_effects()) - baseline: the TROPHIC effect
+#               (feeding, faeces, carcasses and their knock-on effects)
+#   nontrophic  NON-TROPHIC effect = total - trophic
 headline_effects <- function(base_pair, pv, pools) {
   pair <- base_pair
   for (nm in names(pv)) {
     pair$treatment <- set_param(pair$treatment, nm, pv[[nm]])
     pair$baseline  <- set_param(pair$baseline,  nm, pv[[nm]])
   }
-  out <- c(total = NA_real_, tmii = NA_real_, direct_dmii = NA_real_, converged = 0,
+  out <- c(total = NA_real_, nontrophic = NA_real_, trophic = NA_real_, converged = 0,
            microbe_collapse = 0, kb_floor = 0, infeasible = 0, base_min_pool = NA_real_,
            setNames(rep(NA_real_, length(pools)), paste0("base_", pools)))
   if (nzchar(infeasible_soil(pair$baseline$parms))) { out[["infeasible"]] <- 1; return(out) }
   tryCatch({
     # equilibria under constant mean forcing: baseline, treatment, and the
-    # treatment with the trait-mediated indirect effects switched off
+    # treatment with the non-trophic effects switched off
     eqm <- function(o, ws = NULL) spinup_equilibrium(o, warm_start = ws, max_time = eq_max_time,
                                                      verbose = FALSE)
     b  <- eqm(pair$baseline)
     eb <- b$init_state_spin
     tr <- eqm(pair$treatment, eb)
-    td <- eqm(zero_indirect_effects(pair$treatment, verbose = FALSE), eb)
+    td <- eqm(zero_nontrophic_effects(pair$treatment, verbose = FALSE), eb)
     tr$ss_mean <- tr$init_state_spin; td$ss_mean <- td$init_state_spin
     soil <- setdiff(intersect(names(eb), names(tr$ss_mean)), animal_pools)
     conv <- isTRUE(b$spin_info$converged) && isTRUE(tr$spin_info$converged) &&
@@ -102,7 +109,7 @@ headline_effects <- function(base_pair, pv, pools) {
     rg_d <- regime_flags(eb, td$ss_mean, pair$treatment$parms)
     tot <- sum(tr$ss_mean[soil]) - sum(eb[soil])
     dd  <- sum(td$ss_mean[soil]) - sum(eb[soil])
-    c(total = tot, tmii = tot - dd, direct_dmii = dd,
+    c(total = tot, nontrophic = tot - dd, trophic = dd,
       converged = as.numeric(conv),
       microbe_collapse = as.numeric(grepl("microbe_collapse", paste(rg_t, rg_d))),
       kb_floor         = as.numeric(grepl("kb_floor", rg_t)),
@@ -183,10 +190,10 @@ run_uncertainty_propagation_fn <- function() {
   samp_rows <- summ_rows <- diag_rows <- input_rows <- target_rows <- list()
   keep <- list()            # per scenario: outputs needed for the rarefied summary
   q <- function(v, p) if (length(v)) unname(stats::quantile(v, p, na.rm = TRUE)) else NA_real_
-  # summary of the total and trait-mediated indirect (tmii) effects (and of
-  # direct_dmii = direct + density-mediated indirect) over the samples in idx
+  # summary of the total and non-trophic (nontrophic) effects (and of
+  # trophic) over the samples in idx
   summ <- function(Y, default, scenario, idx, label) {
-    tot <- Y[idx, "total"]; tm <- Y[idx, "tmii"]; dd <- Y[idx, "direct_dmii"]
+    tot <- Y[idx, "total"]; tm <- Y[idx, "nontrophic"]; dd <- Y[idx, "trophic"]
     pct <- 100 * tm / tot; pct <- pct[is.finite(pct)]
     data.frame(
       scenario = scenario, subset = label, n = sum(idx),
@@ -195,14 +202,14 @@ run_uncertainty_propagation_fn <- function() {
       total_q025 = q(tot, 0.025), total_q975 = q(tot, 0.975),
       p_total_positive = if (length(tot)) mean(tot > 0) else NA_real_,
       p_sign_as_default = if (length(tot)) mean(sign(tot) == sign(default[["total"]])) else NA_real_,
-      tmii_default = default[["tmii"]],
-      tmii_median = q(tm, 0.5), tmii_q025 = q(tm, 0.025), tmii_q975 = q(tm, 0.975),
-      pct_tmii_default = 100 * default[["tmii"]] / default[["total"]],
-      pct_tmii_median = q(pct, 0.5), pct_tmii_q025 = q(pct, 0.025),
-      pct_tmii_q975 = q(pct, 0.975),
-      direct_dmii_default = default[["direct_dmii"]],
-      direct_dmii_median = q(dd, 0.5), direct_dmii_q025 = q(dd, 0.025),
-      direct_dmii_q975 = q(dd, 0.975))
+      nontrophic_default = default[["nontrophic"]],
+      nontrophic_median = q(tm, 0.5), nontrophic_q025 = q(tm, 0.025), nontrophic_q975 = q(tm, 0.975),
+      pct_nontrophic_default = 100 * default[["nontrophic"]] / default[["total"]],
+      pct_nontrophic_median = q(pct, 0.5), pct_nontrophic_q025 = q(pct, 0.025),
+      pct_nontrophic_q975 = q(pct, 0.975),
+      trophic_default = default[["trophic"]],
+      trophic_median = q(dd, 0.5), trophic_q025 = q(dd, 0.025),
+      trophic_q975 = q(dd, 0.975))
   }
 
   for (si in seq_along(scenarios)) {
@@ -215,13 +222,13 @@ run_uncertainty_propagation_fn <- function() {
     dists <- list()
     for (p in ps$pnames) {
       d0 <- parms_here[[p]]
-      if (!is.finite(d0) || d0 == 0) next
+      if (!is.finite(d0) || (d0 == 0 && !p %in% names(uniform_params))) next
       ds <- up_distribution(scenario, p, d0)
       if (is.finite(ds$lo) && is.finite(ds$hi) && ds$hi > ds$lo) dists[[p]] <- ds
     }
     pn <- names(dists); k <- length(pn)
     input_rows[[scenario]] <- data.frame(
-      scenario = scenario, parameter = pn, parameter_label = pretty_param(pn),
+      scenario = scenario, parameter = pn, parameter_label = pretty_param(pn, scenario),
       param_type = ps$ptype[pn], default = vapply(pn, function(p) parms_here[[p]], 0),
       distribution = vapply(dists, `[[`, "", "dist"),
       sd_source = vapply(dists, `[[`, "", "sd_source"),
@@ -251,7 +258,7 @@ run_uncertainty_propagation_fn <- function() {
 
     # classification
     inf  <- Y[, "infeasible"] == 1
-    ok   <- Y[, "converged"] == 1 & is.finite(Y[, "total"]) & is.finite(Y[, "direct_dmii"])
+    ok   <- Y[, "converged"] == 1 & is.finite(Y[, "total"]) & is.finite(Y[, "trophic"])
     flag <- Y[, "microbe_collapse"] == 1 | Y[, "kb_floor"] == 1
     pass_pool <- vapply(seq_len(nrow(tg)), function(j) {
       v <- Y[, paste0("base_", tg$pool[j])]
@@ -372,9 +379,9 @@ rarefy_size <- function(n_accepted, fixed = NULL, step = 500) {
 #------------------------------------------------------------------------#
 # Used in: Scripts/4_uncertainty_animal_effect.R
 # The manuscript tables: per scenario, the total effect and the
-# trait-mediated indirect effect (g C m-2) at the default parameter values
+# non-trophic effect (g C m-2) at the default parameter values
 # and as "median (2.5% to 97.5% quantile)" over the rarefied draws of a
-# subset, the trait-mediated indirect effect as % of the total (default
+# subset, the non-trophic effect as % of the total (default
 # parameters), and the numbers of draws kept and used. Values rounded to two
 # significant figures, with a thousands separator (text, ready to paste).
 #   subset  "accepted"      main table (converged + baseline realism filter)
@@ -402,9 +409,9 @@ animal_effect_paper_table <- function(summary, subset = c("accepted", "all conve
     `N used` = d$n,
     `Total default` = f2(d$total_default),
     `Total median (95% interval)` = ci(d$total_median, d$total_q025, d$total_q975),
-    `Trait-mediated indirect default` = f2(d$tmii_default),
-    `Trait-mediated indirect median (95% interval)` = ci(d$tmii_median, d$tmii_q025, d$tmii_q975),
-    `Trait-mediated indirect (% of Total)` = f2(d$pct_tmii_default),
+    `Non-trophic default` = f2(d$nontrophic_default),
+    `Non-trophic median (95% interval)` = ci(d$nontrophic_median, d$nontrophic_q025, d$nontrophic_q975),
+    `Non-trophic (% of Total)` = f2(d$pct_nontrophic_default),
     check.names = FALSE, stringsAsFactors = FALSE)
   names(out)[2:3] <- c(paste("N", kept), paste("%", kept))
   out

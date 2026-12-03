@@ -344,7 +344,8 @@ plot_ident_summary <- function(summ, design_levels) {
                               levels = c("General + animal parameters", "Animal parameters only")))
   ggplot(d, aes(n, design, fill = what)) +
     geom_col(position = position_dodge(width = 0.8), width = 0.75) +
-    facet_grid(param_set ~ scenario, scales = "free_x",
+    facet_grid(rows = vars(param_set), cols = vars(scenario = order_scenarios(scenario)),
+               scales = "free_x",
                labeller = labeller(scenario = scenario_labeller)) +
     scale_fill_manual(values = c(Total = "grey80", `Carry information` = "#92c5de",
                                  Identifiable = "#2166ac"), name = NULL) +
@@ -359,22 +360,20 @@ plot_ident_summary <- function(summ, design_levels) {
 # Used in: Scripts/5_parameter_identifiability.R (section: Figures)
 # Status of every parameter (identifiable / collinear / no information) under
 # every data design, one panel per scenario, most sensitive parameters on top.
-# The number in an identifiable cell is the order in which the greedy search
-# added the parameter (1 = most sensitive in that design).
+# (The order in which the greedy search added each parameter is in the
+# greedy_order column of identifiability_parameters.csv.)
 plot_ident_params <- function(prm, design_levels, set = "animal") {
   d <- prm %>% filter(param_set == set) %>%
     group_by(scenario, parameter) %>% mutate(L2_max = max(L2, na.rm = TRUE)) %>% ungroup() %>%
     mutate(design = factor(design, levels = design_levels),
-           label  = pretty_param(parameter),
+           label  = pretty_param(parameter, scenario),
            key    = paste(label, scenario, sep = "___"),
            status = factor(status, levels = c("identifiable", "collinear", "no information")))
   # most sensitive parameters at the top of each panel
   d$key <- factor(d$key, levels = unique(d$key[order(d$scenario, d$L2_max)]))
   ggplot(d, aes(design, key, fill = status)) +
     geom_tile(colour = "white") +
-    geom_text(aes(label = ifelse(is.na(greedy_order), "", greedy_order)), size = 2.2,
-              colour = "white") +
-    facet_wrap(~scenario, scales = "free_y", labeller = scenario_labeller) +
+    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
     scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
     scale_fill_manual(values = c(identifiable = "#2166ac", collinear = "#f4a582",
                                  `no information` = "grey85"), name = NULL, drop = FALSE) +
