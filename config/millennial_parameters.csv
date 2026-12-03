@@ -75,4 +75,4 @@ T_ref,15,Microbial processes,
 k_l,0.0015,Leaching,
 p_a,0.33,Input partitioning,
 p_b,0.50,Input partitioning,
-nontrophic_ref_frac,0,Non-trophic effects of animals: reference biomass,k_b and k_frag_litter apply at this fraction x the animal biomass in Data/state_variables_value.csv (0 = soil without the animal; 1 = animal at that biomass). Earthworms and detritivores only. Keep at 0: only the intercept/slope-range refits in Scripts/1_fit_all_animals.R change it (ranges used by Scripts/4 and 6)
+nontrophic_ref_frac,0.5,Non-trophic effects of animals: reference biomass,k_b and k_frag_litter apply at this fraction x the animal biomass in Data/state_variables_value.csv (0 = soil without the animal; 1 = animal at that biomass). Earthworms and detritivores only. Keep at 0: only the intercept/slope-range refits in Scripts/1_fit_all_animals.R change it (ranges used by Scripts/4 and 6)
