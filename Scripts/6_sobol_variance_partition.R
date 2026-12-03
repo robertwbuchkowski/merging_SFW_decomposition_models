@@ -49,7 +49,7 @@
 #   figures/sobol_pawn.png, sobol_realism.png
 #
 # HELPER FUNCTIONS live in R/sobol_variance.R (sourced below).
-library(pacman); p_load(deSolve, rootSolve, tidyverse, yaml, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -59,7 +59,7 @@ source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds,
 source("R/sensitivity_helpers.R")     # parameter sets, ranges, model evaluation
 source("R/sensitivity_uncertainty.R") # sampling distributions, realism targets
 source("R/sobol_variance.R")          # Sobol' design and indices, PAWN
-source("R/millennial_model.R"); source("R/init_millennial_state.R")
+source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
@@ -109,7 +109,7 @@ if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot 
 cl <- model_cluster(
   n_cores,
   source_files = c("R/climate_forcing.R", "R/spinup.R", "R/derive_millennial_parms.R",
-                   "R/millennial_model.R", "R/init_millennial_state.R",
+                   "R/millennial_model.R",
                    "R/setup.R", "R/compare_functions.R", "R/fit_animals.R",
                    "R/sensitivity_settings.R",
                    "R/sensitivity_helpers.R", "R/sensitivity_uncertainty.R",

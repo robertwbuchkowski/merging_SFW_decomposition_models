@@ -28,10 +28,32 @@
 #------------------------------------------------------------------------#
 model_table <- list(
   millennial = list(
-    src    = c("R/millennial_model.R", "R/derive_millennial_parms.R", "R/init_millennial_state.R"),
-    fn = "millennial_model_wplant", yaml = "config/millennial.yml",
-    derive = "derive_millennial_parms", init = "init_millennial_state")
+    src    = c("R/millennial_model.R", "R/derive_millennial_parms.R"),
+    fn     = "millennial_model_wplant",
+    params = "config/millennial_parameters.csv",   # default parameter values
+    pools  = ".POOLS_MILLENNIAL",                   # state pools, in model order
+    derive = "derive_millennial_parms")
 )
+
+#------------------------------------------------------------------------#
+# read_model_parameters() ----
+#------------------------------------------------------------------------#
+# Default parameter values: a plain CSV with columns parameter, value, group,
+# note (group and note are documentation only). Returns a named list of
+# numbers, the form the model expects. Per-scenario values in the "scenarios"
+# sheet of Data/scenarios.xlsx override these.
+read_model_parameters <- function(file) {
+  d <- utils::read.csv(file, stringsAsFactors = FALSE, strip.white = TRUE)
+  if (!all(c("parameter", "value") %in% names(d)))
+    stop(file, " needs columns 'parameter' and 'value'")
+  d <- d[nzchar(d$parameter), , drop = FALSE]
+  v <- suppressWarnings(as.numeric(d$value))
+  if (anyNA(v))
+    stop(file, ": non-numeric value(s) for ", paste(d$parameter[is.na(v)], collapse = ", "))
+  dup <- unique(d$parameter[duplicated(d$parameter)])
+  if (length(dup)) stop(file, ": duplicated parameter(s) ", paste(dup, collapse = ", "))
+  as.list(setNames(v, d$parameter))
+}
 
 # which state pools each flag controls
 flag_pools <- list(
@@ -120,26 +142,28 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
 
   model_fn  <- match.fun(m$fn)
   derive_fn <- match.fun(m$derive)
-  init_fn   <- match.fun(m$init)
 
-  # parameters: common + model yaml + overrides, THEN derive
-  parms <- yaml::read_yaml("config/common.yml")
-  parms <- modifyList(parms, yaml::read_yaml(m$yaml))
+  # parameters: defaults (config CSV) + scenario overrides, THEN derive
+  parms <- read_model_parameters(m$params)
   parms <- .apply_overrides(parms, param_overrides)
   parms <- derive_fn(parms)
   
   # Add in the climate forcing:
   parms$climate_forcing <- make_climate_forcing(parms)
   
-  # initial state from the model's init_*_state(); then override values supplied
-  # from the workbook (matched by pool name; blanks/unknowns ignored), then zero
-  # the requested groups.
-  init_state <- init_fn()
-  if (length(init_overrides)) {
-    iv <- init_overrides[names(init_overrides) %in% names(init_state)]
-    iv <- iv[is.finite(iv)]
-    if (length(iv)) init_state[names(iv)] <- iv
-  }
+  # initial state: ONLY from the "state_variables_value" sheet of
+  # Data/scenarios.xlsx (init_overrides, matched by pool name). Animal pools
+  # without a value are absent (0); any other pool without a value is an error.
+  pools      <- get(m$pools)
+  init_state <- setNames(rep(0, length(pools)), pools)
+  iv <- unlist(init_overrides)
+  iv <- iv[names(iv) %in% pools & is.finite(iv)]
+  init_state[names(iv)] <- iv
+  animals_all <- c("Earthworm", "Detritivore", "RootHerb")
+  missing <- setdiff(pools[!pools %in% names(iv)], c(animals_all, off))
+  if (length(missing))
+    stop("No initial value in the state_variables_value sheet of Data/scenarios.xlsx for: ",
+         paste(missing, collapse = ", "))
   bad <- setdiff(off, names(init_state))
   if (length(bad)){
     warning("These 'off' names are not state variables of ", model, "  and will be dropped: ",
@@ -149,10 +173,12 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
   }
     
   # reference biomass for the non-trophic effects (see nontrophic_ref_frac in
-  # config/millennial.yml): each animal's input (= fitted equilibrium) biomass,
-  # stored before any group is switched off so both arms of a scenario share it
-  for (a in intersect(c("Earthworm", "Detritivore"), names(init_state)))
-    parms[[paste0("ref_biomass_", a)]] <- unname(init_state[[a]])
+  # config/millennial_parameters.csv): the animal biomass given in the
+  # state_variables_value sheet of Data/scenarios.xlsx (= the target of the
+  # biomass fitting), 0 if the sheet gives none. Set before any group is
+  # switched off, so both arms of a scenario share it.
+  for (a in c("Earthworm", "Detritivore"))
+    parms[[paste0("ref_biomass_", a)]] <- if (a %in% names(iv)) unname(iv[[a]]) else 0
 
   init_state[off] <- 0
 
@@ -191,8 +217,9 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
 #   "state_variables_value"  INITIAL pool values: Model, Scenario, StateVariable,
 #                            InitialEq. Model is "All" (plants/animals) or a
 #                            model name (its soil pools); Scenario is "All" or a
-#                            specific one. A blank InitialEq keeps the
-#                            init_*_state.R default for that pool.
+#                            specific one. These are the ONLY source of
+#                            initial values (and of the animal reference
+#                            biomass); a blank InitialEq is ignored.
 #
 # Scenario names are matched across sheets ignoring case and punctuation, so
 # "Earthworm - Temperate" and "Earthworm-Temperate" refer to the same scenario.
@@ -200,7 +227,7 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
 # Returns a named list (one per scenario, in "scenarios"-sheet order) of:
 #   list(flags  = c(Tree=, Herb=, earthworm=, RootHerb=, Detritivore=),
 #        params = named numeric parameter overrides,
-#        init   = named numeric initial values overriding the model defaults)
+#        init   = named numeric initial pool values)
 #
 # A long-form .csv path is also supported (flags + params from the one sheet).
 #------------------------------------------------------------------------#
@@ -326,6 +353,12 @@ setup_scenario <- function(model, scenarios, scenario, animals = TRUE,
   if (!animals) flags[animal_flags] <- 0L          # baseline: remove all fauna
 
   off <- unlist(flag_pools[names(flags)[flags == 0L]], use.names = FALSE)
+  # every pool switched on must have an initial value in the workbook
+  on_pools <- unlist(flag_pools[names(sc$flags)[sc$flags == 1L]], use.names = FALSE)
+  no_val   <- setdiff(on_pools, names(sc$init)[is.finite(sc$init)])
+  if (length(no_val))
+    stop("Scenario '", scenario, "': pool(s) switched on in state_variable_include but ",
+         "without a value in state_variables_value: ", paste(no_val, collapse = ", "))
 
   s <- setup_model(model, off = off, param_overrides = sc$params,
                    init_overrides = if (is.null(sc$init)) list() else sc$init,

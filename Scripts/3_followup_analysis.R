@@ -18,12 +18,11 @@
 # in a fresh session, without re-running any simulation.
 # Run from project root. Requires Results/fitted_animal_params.csv from
 # Scripts/1_fit_all_animals.R when use_fitted_params = TRUE.
-library(pacman); p_load(deSolve, rootSolve, tidyverse, yaml, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/setup.R");           source("R/compare_functions.R")
 source("R/fit_animals.R");     source("R/dynamic_spinup.R")
 source("R/millennial_model.R"); source("R/derive_millennial_parms.R")
-source("R/init_millennial_state.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 

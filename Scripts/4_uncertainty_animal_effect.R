@@ -52,7 +52,7 @@
 #
 # Run from the project root (needs Results/fitted_animal_params.csv from
 # Scripts/1). Helper functions: R/sensitivity_helpers.R, R/sensitivity_uncertainty.R.
-library(pacman); p_load(deSolve, rootSolve, tidyverse, yaml, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -61,7 +61,7 @@ source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")   # model_clu
 source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds, solver
 source("R/sensitivity_helpers.R")     # parameter sets, SD rule, model evaluation
 source("R/sensitivity_uncertainty.R") # sampling, headline effects, realism filter
-source("R/millennial_model.R"); source("R/init_millennial_state.R")
+source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
@@ -123,7 +123,7 @@ scenspec_unc <- if (!is.null(unc_all))
 cl <- model_cluster(
   n_cores,
   source_files = c("R/climate_forcing.R", "R/spinup.R", "R/derive_millennial_parms.R",
-                   "R/millennial_model.R", "R/init_millennial_state.R",
+                   "R/millennial_model.R",
                    "R/setup.R", "R/compare_functions.R", "R/fit_animals.R",
                    "R/sensitivity_settings.R",
                    "R/sensitivity_helpers.R",

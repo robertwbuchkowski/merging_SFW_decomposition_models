@@ -12,7 +12,7 @@
 # project root as its working directory, loads `packages`, sources
 # `source_files`, then receives the objects named in `export` from `envir`.
 # Returns NULL when n_cores <= 1 (serial). Stop it with parallel::stopCluster().
-model_cluster <- function(n_cores, source_files, packages = c("deSolve", "rootSolve", "yaml"),
+model_cluster <- function(n_cores, source_files, packages = c("deSolve", "rootSolve"),
                           export = character(0), envir = globalenv()) {
   if (is.null(n_cores) || n_cores <= 1) return(NULL)
   cl <- parallel::makeCluster(n_cores)

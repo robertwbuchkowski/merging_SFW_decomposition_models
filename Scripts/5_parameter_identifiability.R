@@ -58,7 +58,7 @@
 #   figures/identifiability_all_params.png
 #
 # HELPER FUNCTIONS live in R/identifiability.R (sourced below).
-library(pacman); p_load(deSolve, rootSolve, tidyverse, yaml, readxl, FME)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl, FME)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -67,7 +67,7 @@ source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")   # model_clu
 source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds, solver
 source("R/sensitivity_helpers.R")     # parameter sets, make_base_pair(), infeasible_soil()
 source("R/identifiability.R")         # artificial data, sensitivities, collinearity
-source("R/millennial_model.R"); source("R/init_millennial_state.R")
+source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
@@ -148,11 +148,11 @@ one_scenario <- function(s, settings) tryCatch(ident_sensitivity(s, settings),
 cl <- model_cluster(
   n_cores,
   source_files = c("R/climate_forcing.R", "R/spinup.R", "R/derive_millennial_parms.R",
-                   "R/millennial_model.R", "R/init_millennial_state.R",
+                   "R/millennial_model.R",
                    "R/setup.R", "R/compare_functions.R", "R/fit_animals.R",
                    "R/sensitivity_settings.R",
                    "R/sensitivity_helpers.R", "R/identifiability.R"),
-  packages = c("deSolve", "rootSolve", "yaml", "FME"),
+  packages = c("deSolve", "rootSolve", "FME"),
   export = c("derive_fn", "model", "scen", "fitted_params", "unc_all", "animal_unc",
              "scenspec_unc"))
 sens_list <- if (is.null(cl)) lapply(scenarios, one_scenario, settings = ident_settings) else
