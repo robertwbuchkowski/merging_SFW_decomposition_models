@@ -4,14 +4,14 @@
 # Functions:
 #   make_model_wrapper()   integrate only the ACTIVE (non-zero) pools
 #   setup_model()          pick a model + turn groups off + override params
-#   read_scenarios()       read the scenarios workbook (Excel .xlsx, 3 sheets)
+#   read_scenarios()       read the scenario definitions (3 CSV files in Data/)
 #   setup_scenario()       build ONE arm of a scenario (treatment or baseline)
 #   setup_scenario_pair()  build treatment + matched no-animal baseline
 #
-# Scenarios live in Data/scenarios.xlsx (see read_scenarios() for the sheet
-# layout): a "scenarios" sheet of per-scenario PARAMETER overrides, a
-# "state_variable_include" sheet of on/off FLAGS (Tree, Herb, earthworm,
-# RootHerb, Detritivore), and a "state_variables_value" sheet of
+# Scenarios live in three CSV files in Data/ (see read_scenarios() for the
+# layout): scenario_parameters.csv of per-scenario PARAMETER overrides,
+# state_variable_include.csv of on/off FLAGS (Tree, Herb, earthworm,
+# RootHerb, Detritivore), and state_variables_value.csv of
 # initial pool values. There is a single Detritivore pool; isopod vs mite
 # scenarios turn it on and supply different detritivore parameters. Parameter
 # and pool names are matched case-insensitively; parameters or pools used by
@@ -40,8 +40,8 @@ model_table <- list(
 #------------------------------------------------------------------------#
 # Default parameter values: a plain CSV with columns parameter, value, group,
 # note (group and note are documentation only). Returns a named list of
-# numbers, the form the model expects. Per-scenario values in the "scenarios"
-# sheet of Data/scenarios.xlsx override these.
+# numbers, the form the model expects. Per-scenario values in
+# Data/scenario_parameters.csv override these.
 read_model_parameters <- function(file) {
   d <- utils::read.csv(file, stringsAsFactors = FALSE, strip.white = TRUE)
   if (!all(c("parameter", "value") %in% names(d)))
@@ -84,7 +84,7 @@ make_model_wrapper <- function(model_fun, full_names, state_groups) {
 
 # .apply_overrides(): set parameter values from the scenario workbook
 # (case-sensitive names). A name the model does not have (e.g. a parameter of
-# a removed pool still listed in scenarios.xlsx) is SKIPPED and reported once
+# a removed pool still listed in scenario_parameters.csv) is SKIPPED and reported once
 # per session, unless addkey = TRUE, which adds it as a new key.
 .apply_overrides <- function(parms, overrides, addkey = FALSE) {
   if (!length(overrides)) return(parms)
@@ -151,8 +151,8 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
   # Add in the climate forcing:
   parms$climate_forcing <- make_climate_forcing(parms)
   
-  # initial state: ONLY from the "state_variables_value" sheet of
-  # Data/scenarios.xlsx (init_overrides, matched by pool name). Animal pools
+  # initial state: ONLY from Data/state_variables_value.csv
+  # (init_overrides, matched by pool name). Animal pools
   # without a value are absent (0); any other pool without a value is an error.
   pools      <- get(m$pools)
   init_state <- setNames(rep(0, length(pools)), pools)
@@ -162,7 +162,7 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
   animals_all <- c("Earthworm", "Detritivore", "RootHerb")
   missing <- setdiff(pools[!pools %in% names(iv)], c(animals_all, off))
   if (length(missing))
-    stop("No initial value in the state_variables_value sheet of Data/scenarios.xlsx for: ",
+    stop("No initial value in Data/state_variables_value.csv for: ",
          paste(missing, collapse = ", "))
   bad <- setdiff(off, names(init_state))
   if (length(bad)){
@@ -174,8 +174,8 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
     
   # reference biomass for the non-trophic effects (see nontrophic_ref_frac in
   # config/millennial_parameters.csv): the animal biomass given in the
-  # state_variables_value sheet of Data/scenarios.xlsx (= the target of the
-  # biomass fitting), 0 if the sheet gives none. Set before any group is
+  # Data/state_variables_value.csv (= the target of the
+  # biomass fitting), 0 if the file gives none. Set before any group is
   # switched off, so both arms of a scenario share it.
   for (a in c("Earthworm", "Detritivore"))
     parms[[paste0("ref_biomass_", a)]] <- if (a %in% names(iv)) unname(iv[[a]]) else 0
@@ -205,35 +205,38 @@ setup_model <- function(model, off = character(0), param_overrides = list(),
 #------------------------------------------------------------------------#
 # read_scenarios() ----
 #------------------------------------------------------------------------#
-# read_scenarios(): read the scenarios workbook (Excel .xlsx) with 3 sheets.
+# read_scenarios(): read the scenario definitions from three CSV files in
+# `dir` (default Data/). Plain text, so changes can be tracked line by line.
 #
-#   "scenarios"              long-form PARAMETER overrides:
-#                            columns Parameter, Scenario, Value (extra metadata
-#                            columns such as SD/Min/Max/Reference are ignored).
-#   "state_variable_include" inclusion FLAGS (1/0) per StateVariable x Scenario,
+#   scenario_parameters.csv  long-form PARAMETER overrides:
+#                            Parameter, Scenario, Value (the columns Units,
+#                            Category, SD, Min, Max are used by the uncertainty
+#                            code; Reference and Notes are NOT read by the code).
+#   state_variable_include.csv inclusion FLAGS (1/0) per StateVariable x Scenario,
 #                            StateVariable being a flag group (Tree, Herb,
 #                            earthworm, RootHerb, Detritivore). Other
 #                            StateVariable rows are ignored.
-#   "state_variables_value"  INITIAL pool values: Model, Scenario, StateVariable,
+#   state_variables_value.csv INITIAL pool values: Model, Scenario, StateVariable,
 #                            InitialEq. Model is "All" (plants/animals) or a
 #                            model name (its soil pools); Scenario is "All" or a
 #                            specific one. These are the ONLY source of
 #                            initial values (and of the animal reference
 #                            biomass); a blank InitialEq is ignored.
+#                            (Reference and Notes are not read.)
 #
-# Scenario names are matched across sheets ignoring case and punctuation, so
+# Values must be numbers: Data/scenarios.xlsx computed some of them with
+# formulas; the CSVs hold the results and the Notes column records the formula.
+# Scenario names are matched across files ignoring case and punctuation, so
 # "Earthworm - Temperate" and "Earthworm-Temperate" refer to the same scenario.
 #
-# Returns a named list (one per scenario, in "scenarios"-sheet order) of:
+# Returns a named list (one per scenario, in scenario_parameters.csv order) of:
 #   list(flags  = c(Tree=, Herb=, earthworm=, RootHerb=, Detritivore=),
 #        params = named numeric parameter overrides,
 #        init   = named numeric initial pool values)
-#
-# A long-form .csv path is also supported (flags + params from the one sheet).
 #------------------------------------------------------------------------#
-# Scenario names (sheet -> code) ----
+# Scenario names (file -> code) ----
 #------------------------------------------------------------------------#
-# SCENARIO NAMES. scenarios.xlsx keeps its original names; on read-in they are
+# SCENARIO NAMES. The scenario CSVs keep the original names; on read-in they are
 # mapped to the names used throughout the code (single words, no spaces).
 # Display labels for figures live in R/compare_functions.R (pretty_scenario()).
 # Matching ignores case, spaces and punctuation. Unlisted names pass through.
@@ -256,28 +259,38 @@ rename_scenarios <- function(x) {
   ifelse(is.na(i), x, unname(scenario_name_map[i]))
 }
 
-read_scenarios <- function(path = "Data/scenarios.xlsx",
-                           sheet_params  = "scenarios",
-                           sheet_include = "state_variable_include",
-                           sheet_init    = "state_variables_value") {
+# read_scenario_csv(): read one scenario CSV as text columns (blank -> NA);
+# numbers are converted where they are used.
+read_scenario_csv <- function(file) {
+  if (!file.exists(file)) stop("Scenario file not found: ", file)
+  utils::read.csv(file, colClasses = "character", na.strings = "",
+                  check.names = FALSE, stringsAsFactors = FALSE,
+                  fileEncoding = "UTF-8", strip.white = TRUE)
+}
 
-  if (!requireNamespace("readxl", quietly = TRUE))
-    stop("read_scenarios() needs the 'readxl' package to read ", path,
-         "  (install.packages('readxl')).")
-
-  rd  <- function(sh) as.data.frame(readxl::read_excel(path, sheet = sh),
-                                    check.names = FALSE, stringsAsFactors = FALSE)
+read_scenarios <- function(dir = "Data",
+                           file_params  = file.path(dir, "scenario_parameters.csv"),
+                           file_include = file.path(dir, "state_variable_include.csv"),
+                           file_init    = file.path(dir, "state_variables_value.csv")) {
+  if (grepl("\\.xlsx?$", dir, ignore.case = TRUE))
+    stop("read_scenarios() now reads CSV files: pass the folder that holds ",
+         "scenario_parameters.csv, state_variable_include.csv and ",
+         "state_variables_value.csv (e.g. read_scenarios(\"Data\")).")
+  rd <- read_scenario_csv
+  sheet_params <- basename(file_params); sheet_include <- basename(file_include)
+  sheet_init   <- basename(file_init)
+  files <- c(params = file_params, include = file_include, init = file_init)
   nrm <- function(x) tolower(gsub("[^[:alnum:]]+", "", trimws(as.character(x))))
 
   #------------------------------------------------------------------------#
   # parameters ----
   #------------------------------------------------------------------------#
-  pr <- rd(sheet_params)
+  pr <- rd(files[["params"]])
   need <- c("Parameter", "Scenario", "Value")
   if (!all(need %in% names(pr)))
-    stop("Sheet '", sheet_params, "' needs columns: ", paste(need, collapse = ", "))
+    stop("File '", sheet_params, "' needs columns: ", paste(need, collapse = ", "))
   pr$Parameter <- trimws(as.character(pr$Parameter))
-  pr$Scenario  <- rename_scenarios(pr$Scenario)      # sheet name -> code name
+  pr$Scenario  <- rename_scenarios(pr$Scenario)      # file name -> code name
   pr$Value     <- suppressWarnings(as.numeric(as.character(pr$Value)))
   pr <- pr[nzchar(pr$Parameter) & !is.na(pr$Parameter) &
            nzchar(pr$Scenario)  & !is.na(pr$Scenario), , drop = FALSE]
@@ -285,20 +298,20 @@ read_scenarios <- function(path = "Data/scenarios.xlsx",
   #------------------------------------------------------------------------#
   # inclusion flags ----
   #------------------------------------------------------------------------#
-  inc <- rd(sheet_include)
+  inc <- rd(files[["include"]])
   need <- c("StateVariable", "Scenario", "Inclusion")
   if (!all(need %in% names(inc)))
-    stop("Sheet '", sheet_include, "' needs columns: ", paste(need, collapse = ", "))
+    stop("File '", sheet_include, "' needs columns: ", paste(need, collapse = ", "))
   inc$sv  <- trimws(as.character(inc$StateVariable))
   inc$key <- nrm(rename_scenarios(inc$Scenario))
 
   #------------------------------------------------------------------------#
   # initial values ----
   #------------------------------------------------------------------------#
-  iv <- rd(sheet_init)
+  iv <- rd(files[["init"]])
   need <- c("Model", "Scenario", "StateVariable", "InitialEq")
   if (!all(need %in% names(iv)))
-    stop("Sheet '", sheet_init, "' needs columns: ", paste(need, collapse = ", "))
+    stop("File '", sheet_init, "' needs columns: ", paste(need, collapse = ", "))
   iv$sv        <- trimws(as.character(iv$StateVariable))
   iv$key       <- nrm(rename_scenarios(iv$Scenario))
   iv$InitialEq <- suppressWarnings(as.numeric(as.character(iv$InitialEq)))

@@ -12,7 +12,7 @@
 #------------------------------------------------------------------------#
 # Every parameter gets a standard deviation (see param_sd_info() in
 # R/sensitivity_helpers.R):
-#   reported SD in scenarios.xlsx                     -> that SD      ("SD")
+#   reported SD in scenario_parameters.csv                     -> that SD      ("SD")
 #   otherwise CV = cv_default (SD = cv_default*|value|)          ("CV-default")
 #   ... reduced when a reported Min/Max implies less: SD = (Max-Min)/4 ("CV-MinMax")
 # The analysed range is value +/- 2 SD, cut to the reported Min/Max and to the
@@ -47,19 +47,29 @@ sign_free_params    <- c("MAT")
 # GENERAL model parameters to include ----
 #------------------------------------------------------------------------#
 # GENERAL model parameters (scenario-specific and animal parameters are added
-# per scenario from scenarios.xlsx). Only those present in a scenario's parms
+# per scenario from scenario_parameters.csv). Only those present in a scenario's parms
 # are used.
 sweep_params <- c("k_frag_litter", "k_frag_CWD", "k_l", "k_b", "k_pa", "k_ma",
                   "k_bd", "a_root_herb", "k_exudate_tree",
                   "p_c", "psi_matric", "lambda_mat", "k_a_min",
                   "alpha_pl", "alpha_lb", "K_pl", "K_lb", "p1", "p2", "K_ld",
                   "CUE_T", "p_a", "p_b", "k_mort_root_tree", "k_mort_root_herb")
-# Parameters drawn from a UNIFORM distribution on a fixed range instead of the
-# SD rule (they have no meaningful SD; their default may be 0):
-#   nontrophic_ref_frac  reference animal biomass for the non-trophic effects,
-#                        as a fraction of the equilibrium biomass (0-100%).
-#                        Added for scenarios with earthworms or detritivores.
-uniform_params <- list(nontrophic_ref_frac = c(0, 1))
+# Parameters drawn from a UNIFORM distribution on a fixed range (same for all
+# scenarios) instead of the SD rule, as list(name = c(lo, hi)). None at present.
+uniform_params <- list()
+
+# INTERCEPT AND SLOPE OF THE NON-TROPHIC EFFECTS. Whether the default
+# k_b / k_frag_litter is the rate without the animal or with it is unknown;
+# Scripts/1_fit_all_animals.R therefore also refits the effect for reference biomasses of 0-100% of the equilibrium biomass and
+# writes the resulting range of the intercept (k_b, k_frag_litter) and slope
+# (k_b_slope_pint, slope_pint_det_k_frag_litter) per scenario. When that file
+# exists, these parameters are drawn UNIFORMLY, in the scenarios it lists,
+# from the lowest to the highest value of that range and of their usual
+# SD-rule range (so they keep their own uncertainty too). The model itself
+# always uses a reference of 0 (nontrophic_ref_frac = 0 in config/millennial_parameters.csv).
+effect_range_file <- "Results/fitted_intercept_slope_ranges.csv"
+effect_ranges <- if (file.exists(effect_range_file))
+  utils::read.csv(effect_range_file, stringsAsFactors = FALSE) else NULL
 
 # rho_p (particle density) is deliberately NOT varied: it is close to constant
 # for mineral soils, and with porosity = 1 - BD / rho_p a wide range produces
@@ -93,6 +103,9 @@ param_labels <- c(
   T_amp = "Temperature amplitude", theta_amp = "Moisture amplitude",
   # animal parameters
   k_b_slope_pint = "Earthworm effect on aggregate stability (proportion)",
+  adj_earthworm = "Earthworm feeding-rate multiplier",
+  adj_detritivores = "Detritivore feeding-rate multiplier",
+  adj_rootherb = "Root herbivore feeding-rate multiplier",
   c_earthworm_soil = "Earthworm soil consumption", p_earthworm = "Earthworm production efficiency",
   d_earthworm = "Earthworm mortality", prop_feaces_earthworm_LMWC = "Earthworm feces to LMWC fraction",
   a_earthworm_soil = "Earthworm soil assimilation", c_earthworm_litter = "Earthworm litter consumption",
@@ -139,7 +152,7 @@ res_dir_default <- "Results"
 
 # Parameters that only shape the SEASONAL forcing. Under constant mean
 # forcing they have no effect, so they are left out of every sensitivity,
-# uncertainty and identifiability analysis even when scenarios.xlsx lists them.
+# uncertainty and identifiability analysis even when scenario_parameters.csv lists them.
 seasonal_only_params <- c("T_amp", "theta_amp", "N_theta_peaks", "litter_peak_doy",
                           "litter_width_d", "leaf_litter_summer_frac")
 

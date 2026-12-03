@@ -28,7 +28,25 @@ q_trunc_norm <- function(u, mean, sd, lo, hi) {
 # model value with the standard deviation from param_sd_info() (reported SD,
 # else CV = cv_default, reduced by a reported Min/Max), truncated to the
 # analysed range (+/- 2 SD, reported Min/Max, physical bounds).
+# Exceptions, drawn uniformly: the intercepts and slopes of the non-trophic
+# effects in the scenarios listed in effect_ranges (from
+# Results/fitted_intercept_slope_ranges.csv, written by Scripts/1), and any
+# parameter in uniform_params.
 up_distribution <- function(scenario, p, d0) {
+  er <- if (exists("effect_ranges") && !is.null(effect_ranges))
+    effect_ranges[effect_ranges$scenario == scenario & effect_ranges$parameter == p, ,
+                  drop = FALSE] else NULL
+  if (!is.null(er) && nrow(er) && is.finite(er$lo[1]) && is.finite(er$hi[1]) &&
+      er$hi[1] > er$lo[1]) {
+    # uniform over the reference-biomass range joined with the usual SD-rule
+    # range, so the parameter keeps its own uncertainty as well
+    s  <- param_sd_info(scenario, p, d0)
+    lo <- min(er$lo[1], s$lo, d0); hi <- max(er$hi[1], s$hi, d0)
+    return(list(dist = "uniform", lo = lo, hi = hi, centre = d0, spread = NA_real_,
+                cv = NA_real_, sd_source = paste0("uniform: reference-biomass range + ",
+                                                  s$source, " range"),
+                bound_hit = s$bound_hit))
+  }
   if (p %in% names(uniform_params)) {           # fixed range, uniform
     r <- uniform_params[[p]]
     return(list(dist = "uniform", lo = r[1], hi = r[2], centre = d0, spread = NA_real_,

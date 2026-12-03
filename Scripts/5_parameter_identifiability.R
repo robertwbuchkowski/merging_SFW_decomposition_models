@@ -58,7 +58,7 @@
 #   figures/identifiability_all_params.png
 #
 # HELPER FUNCTIONS live in R/identifiability.R (sourced below).
-library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl, FME)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, FME)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -72,7 +72,7 @@ source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
 model     <- "millennial"
-scen      <- read_scenarios("Data/scenarios.xlsx")
+scen      <- read_scenarios("Data")
 scenarios <- names(scen)
 
 use_fitted_params <- TRUE
@@ -129,7 +129,7 @@ if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot 
 #------------------------------------------------------------------------#
 # Parameter sets (same as the uncertainty and Sobol' analyses) ----
 #------------------------------------------------------------------------#
-unc_all <- tryCatch(read_param_uncertainty("Data/scenarios.xlsx", warn_cv = FALSE),
+unc_all <- tryCatch(read_param_uncertainty("Data/scenario_parameters.csv", warn_cv = FALSE),
                     error = function(e) { message("uncertainty read failed: ",
                                                   conditionMessage(e)); NULL })
 animal_unc <- if (!is.null(unc_all))

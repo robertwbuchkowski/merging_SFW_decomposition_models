@@ -2,7 +2,7 @@
 # SCENARIO PARAMETER UNCERTAINTY ----
 #------------------------------------------------------------------------#
 # Reads the per-scenario parameter values and uncertainty (Value, SD, Min, Max,
-# Category) from the "scenarios" sheet of Data/scenarios.xlsx and gives every
+# Category) from Data/scenario_parameters.csv and gives every
 # row a standard deviation:
 #
 #   1. SD reported (> 0)  -> that SD                                 ("SD")
@@ -23,19 +23,18 @@
 # Columns: scenario, parameter, units, category, value, sd_reported, sd (used),
 #          cv (used), min, max, lo, hi, unc_source (SD / CV-MinMax / CV-default).
 
-read_param_uncertainty <- function(path = "Data/scenarios.xlsx",
-                                    sheet = "scenarios",
+read_param_uncertainty <- function(path = "Data/scenario_parameters.csv",
                                     category = NULL,
                                     cv_fallback = if (exists("cv_default")) cv_default else 1,
                                     warn_cv = TRUE) {
-  if (!requireNamespace("readxl", quietly = TRUE))
-    stop("read_param_uncertainty() needs the 'readxl' package.")
-
-  d <- as.data.frame(readxl::read_excel(path, sheet = sheet),
-                     check.names = FALSE, stringsAsFactors = FALSE)
+  if (grepl("\\.xlsx?$", path, ignore.case = TRUE))
+    stop("read_param_uncertainty() now reads Data/scenario_parameters.csv, not the Excel file.")
+  d <- utils::read.csv(path, colClasses = "character", na.strings = "",
+                       check.names = FALSE, stringsAsFactors = FALSE,
+                       fileEncoding = "UTF-8", strip.white = TRUE)
   need <- c("Parameter", "Scenario", "Value")
   if (!all(need %in% names(d)))
-    stop("Sheet '", sheet, "' needs columns: ", paste(need, collapse = ", "))
+    stop("File '", path, "' needs columns: ", paste(need, collapse = ", "))
 
   num <- function(x) suppressWarnings(as.numeric(as.character(x)))
   get <- function(nm) if (nm %in% names(d)) d[[nm]] else rep(NA, nrow(d))

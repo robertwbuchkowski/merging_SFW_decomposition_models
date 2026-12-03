@@ -1,15 +1,15 @@
 parameter,value,group,note
 MAT,6,Climate forcing,Mean annual temperature (deg C)
 T_amp,26,Climate forcing,
-MAtheta,0.3,Climate forcing,Mean annual volumetric soil moisture
+MAtheta,0.30,Climate forcing,Mean annual volumetric soil moisture
 theta_amp,0.15,Climate forcing,
 N_theta_peaks,2,Climate forcing,
 pct_claysilt,70,Texture / site,Clay + silt (%)
 litter_peak_doy,288,Calendar,
 litter_width_d,30,Calendar,
 leaf_litter_summer_frac,0.2,Calendar,fraction of leaf litter delivered as a growing-season trickle; the rest (0.8) is the autumn litterfall pulse at litter_peak_doy
-NPP_herb,50,Plant growth,"Annual herbaceous NPP (g C m-2 yr-1); system input, overridden per scenario in Data/scenarios.xlsx"
-NPP_tree,1270,Plant growth,"Annual tree NPP (g C m-2 yr-1); system input, overridden per scenario in Data/scenarios.xlsx"
+NPP_herb,50,Plant growth,"Annual herbaceous NPP (g C m-2 yr-1); system input, overridden per scenario in Data/scenario_parameters.csv"
+NPP_tree,1270,Plant growth,"Annual tree NPP (g C m-2 yr-1); system input, overridden per scenario in Data/scenario_parameters.csv"
 theta_opt,0.3,Plant growth,Moisture optimum for the growing-season activity
 a_leaf_tree,0.5,Biomass allocation (must sum to 1),
 a_wood_tree,0.25,Biomass allocation (must sum to 1),
@@ -17,7 +17,7 @@ a_root_tree,0.25,Biomass allocation (must sum to 1),
 a_root_herb,0.25,Biomass allocation (must sum to 1),
 k_mort_root_tree,0.00021918,Turnover and flux rates,0.08/365
 k_mort_root_herb,0.00021918,Turnover and flux rates,0.08/365
-k_exudate_tree,0.0000274,Turnover and flux rates,0.01/365
+k_exudate_tree,0.00002740,Turnover and flux rates,0.01/365
 k_root_dormancy,0.5,Turnover and flux rates,
 winter_root_act_prop,0.01,Root winter dormancy,
 root_dormancy_temp,5,Root winter dormancy,
@@ -32,28 +32,28 @@ a_earthworm_soil,0.09,Earthworm parameters,
 p_earthworm,0.053,Earthworm parameters,0.35 #0.053
 E_earthworm,0,Earthworm parameters,
 c_earthworm_litter,0,Earthworm parameters,
-c_earthworm_soil,0.000189202,Earthworm parameters,
+c_earthworm_soil,0.0001892022,Earthworm parameters,
 prop_feaces_earthworm_LMWC,0,Earthworm parameters,
 k_b_slope_pint,-1,Earthworm parameters,Reduction in aggregate loss with earthworm biomass
-adj_earthworm,1,Feeding-rate adjustment factors,Feeding-rate multiplier for all earthworm feeding coefficients (1 = no change); fitted in Scripts/1
-adj_detritivores,1,Feeding-rate adjustment factors,Feeding-rate multiplier for all detritivore feeding coefficients (1 = no change); fitted in Scripts/1
-adj_rootherb,1,Feeding-rate adjustment factors,Feeding-rate multiplier for all root-herbivore feeding coefficients (1 = no change); fitted in Scripts/1
+adj_earthworm,1.0,Feeding-rate adjustment factors,Feeding-rate multiplier for all earthworm feeding coefficients (1 = no change); fitted in Scripts/1
+adj_detritivores,1.0,Feeding-rate adjustment factors,Feeding-rate multiplier for all detritivore feeding coefficients (1 = no change); fitted in Scripts/1
+adj_rootherb,1.0,Feeding-rate adjustment factors,Feeding-rate multiplier for all root-herbivore feeding coefficients (1 = no change); fitted in Scripts/1
 c_rootherb,0.001,Root herbivory,
 d_rootherb,0.5,Root herbivory,"36 days life span, corrected for density-dependence and modified"
 a_rootherb,0.4,Root herbivory,
 p_rootherb,0.37,Root herbivory,default of 1
-k_exudate_intercept,0.0000274,Root herbivory,default of 0.00002740 #JY slope: 0.946
+k_exudate_intercept,0.00002740,Root herbivory,default of 0.00002740 #JY slope: 0.946
 k_exudate_slope,0.000013,Root herbivory,0.013 #default of 0
 k_frag_litter,0.0021918,Fragmentation of litter and CWD into POC (donor-controlled),0.8/365
 k_frag_CWD,0.00013699,Fragmentation of litter and CWD into POC (donor-controlled),0.05/365
-depth,0.2,Soil physical state,
+depth,0.20,Soil physical state,
 BD,1300,Soil physical state,
 p_c,0.86,Soil physical state,
 rho_p,2650,Soil physical state,
 pH,6,Chemistry,
 psi_matric,-15,Moisture scalars,
 lambda_mat,2.1e-4,Moisture scalars,
-k_a_min,0.2,Moisture scalars,
+k_a_min,0.20,Moisture scalars,
 kinetics,1,Kinetics switch,"1 = MM, 2 = ECA, 3 = LIN"
 Rgas,8.31446,Arrhenius parameters,
 alpha_pl,1.8e12,Arrhenius parameters,
@@ -74,5 +74,5 @@ CUE_T,0.012,Microbial processes,
 T_ref,15,Microbial processes,
 k_l,0.0015,Leaching,
 p_a,0.33,Input partitioning,
-p_b,0.5,Input partitioning,
-nontrophic_ref_frac,0.5,Non-trophic effects of animals: reference biomass,k_b and k_frag_litter apply at this fraction x the animal biomass in the state_variables_value sheet of Data/scenarios.xlsx (0 = soil without the animal; 1 = animal at that biomass). Earthworms and detritivores only; varied 0-1 (uniform) in Scripts/4 and 6
+p_b,0.50,Input partitioning,
+nontrophic_ref_frac,0,Non-trophic effects of animals: reference biomass,k_b and k_frag_litter apply at this fraction x the animal biomass in Data/state_variables_value.csv (0 = soil without the animal; 1 = animal at that biomass). Earthworms and detritivores only. Keep at 0: only the intercept/slope-range refits in Scripts/1_fit_all_animals.R change it (ranges used by Scripts/4 and 6)

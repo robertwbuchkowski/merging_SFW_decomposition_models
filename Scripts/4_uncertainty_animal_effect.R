@@ -15,7 +15,7 @@
 #   equilibria; 2000 samples x 4 scenarios ~2 CPU-hours, divided by n_cores).
 #
 # SAMPLING: each parameter is drawn from a normal distribution centred on its
-#   model value, with SD = the SD reported in scenarios.xlsx, else a CV of
+#   model value, with SD = the SD reported in scenario_parameters.csv, else a CV of
 #   cv_default (0.25: SD = a quarter of the value), reduced when a reported Min/Max implies less spread
 #   (labelled SD / CV-MinMax / CV-default). It is truncated at +/- 2 SD, at the
 #   reported Min/Max and at the physical bounds (proportions in [0, 1]
@@ -52,7 +52,7 @@
 #
 # Run from the project root (needs Results/fitted_animal_params.csv from
 # Scripts/1). Helper functions: R/sensitivity_helpers.R, R/sensitivity_uncertainty.R.
-library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -66,7 +66,7 @@ source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
 model     <- "millennial"
-scen      <- read_scenarios("Data/scenarios.xlsx")
+scen      <- read_scenarios("Data")
 scenarios <- names(scen)
 
 use_fitted_params <- TRUE
@@ -109,7 +109,7 @@ if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot 
 #------------------------------------------------------------------------#
 # Reported parameter uncertainty and parameter classes ----
 #------------------------------------------------------------------------#
-unc_all <- tryCatch(read_param_uncertainty("Data/scenarios.xlsx", warn_cv = FALSE),
+unc_all <- tryCatch(read_param_uncertainty("Data/scenario_parameters.csv", warn_cv = FALSE),
                     error = function(e) { message("uncertainty read failed: ",
                                                   conditionMessage(e)); NULL })
 animal_unc <- if (!is.null(unc_all))

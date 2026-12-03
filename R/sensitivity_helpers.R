@@ -200,12 +200,6 @@ param_set_for <- function(scenario, parms_here) {
     s$parameter[s$parameter %in% names(parms_here)]
   } else character(0)
   s_here <- setdiff(s_here, seasonal_only_params)
-  # reference biomass of the non-trophic effects: only with earthworms or
-  # detritivores (root herbivores have their own exudation intercept and slope)
-  if ("nontrophic_ref_frac" %in% names(parms_here) &&
-      any(vapply(c("ref_biomass_Earthworm", "ref_biomass_Detritivore"),
-                 function(n) isTRUE(parms_here[[n]] > 0), logical(1))))
-    a_here <- unique(c(a_here, "nontrophic_ref_frac"))
   g_here <- setdiff(intersect(sweep_params, names(parms_here)), c(a_here, s_here))
   pnames <- unique(c(g_here, s_here, a_here))
   ptype  <- setNames(rep("general", length(pnames)), pnames)

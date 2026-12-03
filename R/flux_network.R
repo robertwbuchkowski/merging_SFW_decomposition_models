@@ -35,7 +35,7 @@
 #
 # Example (from the project root, after Scripts/1_fit_all_animals.R):
 #   source("R/flux_network.R")             # plus the usual R/ helpers
-#   scen <- read_scenarios("Data/scenarios.xlsx")
+#   scen <- read_scenarios("Data")
 #   fit  <- load_fitted_params("Results/fitted_animal_params.csv")
 #   net  <- flux_network_scenario("millennial", "HerbivorousNematodes", scen, fit)
 #   save_flux_network(net, "Results/figures/flux_network_HerbivorousNematodes.png")

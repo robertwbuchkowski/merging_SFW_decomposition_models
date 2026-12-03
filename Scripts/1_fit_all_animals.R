@@ -10,19 +10,45 @@
 # value); optionally an effect parameter is fitted to a target pool effect.
 # The seasonal dynamics are simulated afterwards with these values
 # (Scripts/3: seasonal spin-up and animal invasion).
-# Outputs: Results/fitted_animal_params.csv (+ summary tables).
-library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
+#
+# INTERCEPTS AND SLOPES OF THE NON-TROPHIC EFFECTS (earthworms -> aggregate
+# breakdown k_b; detritivores -> litter fragmentation k_frag_litter). The
+# default fit treats the model's k_b / k_frag_litter as the rate WITHOUT the
+# animal (reference biomass 0). Whether that rate belongs to the soil without
+# the animal or with it is unknown, so the effect is then refitted with the
+# default rate applying at reference biomasses of 0-100% of the equilibrium
+# biomass (ref_fracs below), and each fit is rewritten as an intercept and
+# slope at reference 0 (see R/reference_biomass.R):
+#     intercept k0 = k (1 - s f R),   slope s0 = s / (1 - s f R)
+# All of these give the same fitted effect. Their range is the uncertainty of
+# the intercept and slope, which Scripts/4 (uncertainty) and Scripts/6
+# (Sobol') sample uniformly (effect_range_file in R/sensitivity_settings.R).
+# Reference biomasses at which the target effect cannot be reached are
+# reported as infeasible.
+#
+# Outputs:
+#   Results/fitted_animal_params.csv          default fitted values (+ summary tables)
+#   Results/fitted_intercept_slope_refits.csv one row per scenario x reference biomass
+#   Results/fitted_intercept_slope_ranges.csv default and range per scenario x
+#                                             intercept / slope (read by Scripts/4, 6)
+#   Results/figures/fitted_intercept_slope_ranges.png
+library(pacman); p_load(deSolve, rootSolve, tidyverse)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/setup.R");           source("R/compare_functions.R")
 source("R/fit_animals.R");     source("R/dynamic_spinup.R")
 source("R/millennial_model.R"); source("R/derive_millennial_parms.R")
+source("R/reference_biomass.R"); source("R/parallel_cluster.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
-scen   <- read_scenarios("Data/scenarios.xlsx")
+scen   <- read_scenarios("Data")
 models <- c("millennial")
 do_effect_fitting = TRUE
 res_dir <- "Results"
+
+# intercept / slope ranges of the non-trophic effects (needs do_effect_fitting)
+do_intercept_slope_ranges <- TRUE
+ref_fracs <- c(0, 0.25, 0.5, 0.75, 1)   # reference biomass / equilibrium biomass
 
 #------------------------------------------------------------------------#
 # EFFECT fitting -- OPT-IN and EXPLICIT ----
@@ -168,6 +194,51 @@ cat("\n========= FITTED FEEDING RATE BY MODEL (baseline = default) =========\n")
 print(wide, digits = 4)
 
 cat("\nSaved animal_fit_summary_long.csv and animal_fit_feeding_rate_by_model.csv in", res_dir, "\n")
+
+#------------------------------------------------------------------------#
+# Intercepts and slopes of the non-trophic effects ----
+#------------------------------------------------------------------------#
+# Refit the non-trophic effects at every reference biomass in ref_fracs
+# (scenarios in parallel; fraction 0 keeps the fit above) and save the
+# default and range of each intercept and slope.
+if (do_effect_fitting && do_intercept_slope_ranges) {
+  fitted_now <- load_fitted_params(file.path(res_dir, "fitted_animal_params.csv"))
+  ref_scen <- intersect(names(scen), unique(effect_spec$scenario[
+                effect_spec$param %in% names(ref_effect_spec)]))
+  cat("\nIntercept / slope ranges for:", paste(ref_scen, collapse = ", "), "\n")
+  n_cores <- min(length(ref_scen), max(1, parallel::detectCores(logical = FALSE) - 1))
+  if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot reach workers
+  cl <- model_cluster(n_cores,
+    source_files = c("R/climate_forcing.R", "R/spinup.R", "R/setup.R",
+                     "R/compare_functions.R", "R/fit_animals.R",
+                     "R/millennial_model.R", "R/derive_millennial_parms.R",
+                     "R/reference_biomass.R"))
+  ref_fits <- list()
+  for (model in models) {
+    run1 <- function(s) fit_reference_series(s, ref_fracs, scen, fitted_now, effect_spec, model)
+    ref_fits[[model]] <- if (is.null(cl)) lapply(ref_scen, run1) else {
+      parallel::clusterExport(cl, c("ref_fracs", "scen", "fitted_now", "effect_spec", "model"))
+      parallel::parLapply(cl, ref_scen, run1)
+    }
+    ref_fits[[model]] <- cbind(model = model, do.call(rbind, ref_fits[[model]]))
+  }
+  if (!is.null(cl)) parallel::stopCluster(cl)
+  ref_fits   <- do.call(rbind, ref_fits)
+  ref_ranges <- do.call(rbind, lapply(split(ref_fits, ref_fits$model), function(d)
+    cbind(model = d$model[1], reference_ranges(d))))
+  write.csv(ref_fits,   file.path(res_dir, "fitted_intercept_slope_refits.csv"), row.names = FALSE)
+  write.csv(ref_ranges, file.path(res_dir, "fitted_intercept_slope_ranges.csv"), row.names = FALSE)
+  dir.create(file.path(res_dir, "figures"), showWarnings = FALSE, recursive = TRUE)
+  ggsave(file.path(res_dir, "figures", "fitted_intercept_slope_ranges.png"),
+         plot_reference_series(ref_fits), width = 6.5, height = 2.2 * length(ref_scen), dpi = 300)
+
+  cat("\n========= Refits per reference biomass (fraction of equilibrium) =========\n")
+  print(ref_fits[, c("scenario", "ref_frac", "status", "achieved_pct", "max_possible_pct",
+                     "intercept_ref0", "slope_ref0")], digits = 4, row.names = FALSE)
+  cat("\n========= Intercept and slope: default and range (used by Scripts/4, 6) =========\n")
+  print(ref_ranges[, c("scenario", "parameter", "role", "default", "lo", "hi",
+                       "ref_frac_max")], digits = 4, row.names = FALSE)
+}
 
 #------------------------------------------------------------------------#
 # Interactive single scan + plot (run by hand while tuning) ----

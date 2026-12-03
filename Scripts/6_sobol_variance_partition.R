@@ -7,7 +7,7 @@
 #   1. SOBOL' INDICES of every parameter (first order S: share of the output
 #      variance explained by the parameter alone; total ST: incl. all its
 #      interactions). Parameters are drawn from the same distributions as the
-#      uncertainty propagation (Scripts/4): SD reported in scenarios.xlsx,
+#      uncertainty propagation (Scripts/4): SD reported in scenario_parameters.csv,
 #      else CV = cv_default (R/sensitivity_settings.R), +/- 2 SD, cut at the
 #      reported Min/Max and physical bounds.
 #   OUTPUT: the animal effect as a PERCENTAGE of the no-animal soil + root C
@@ -49,7 +49,7 @@
 #   figures/sobol_pawn.png, sobol_realism.png
 #
 # HELPER FUNCTIONS live in R/sobol_variance.R (sourced below).
-library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/derive_millennial_parms.R")
 source("R/setup.R");           source("R/compare_functions.R")
@@ -64,7 +64,7 @@ source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
 model     <- "millennial"
-scen      <- read_scenarios("Data/scenarios.xlsx")
+scen      <- read_scenarios("Data")
 scenarios <- names(scen)
 
 #------------------------------------------------------------------------#
@@ -93,7 +93,7 @@ derive_fn <- match.fun(model_table[[model]]$derive)
 #------------------------------------------------------------------------#
 # Reported parameter uncertainty and parameter classes ----
 #------------------------------------------------------------------------#
-unc_all <- tryCatch(read_param_uncertainty("Data/scenarios.xlsx", warn_cv = FALSE),
+unc_all <- tryCatch(read_param_uncertainty("Data/scenario_parameters.csv", warn_cv = FALSE),
                     error = function(e) { message("uncertainty read failed: ",
                                                   conditionMessage(e)); NULL })
 animal_unc <- if (!is.null(unc_all))

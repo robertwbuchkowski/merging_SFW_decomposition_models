@@ -21,7 +21,7 @@
 #         Results/multistability_states.csv  (every distinct state found),
 #         Results/figures/multistability_states.png
 # Run from the project root. Helper functions are in R/multistability.R.
-library(pacman); p_load(deSolve, rootSolve, tidyverse, readxl)
+library(pacman); p_load(deSolve, rootSolve, tidyverse)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/setup.R");           source("R/compare_functions.R")
 source("R/fit_animals.R");     source("R/dynamic_spinup.R")
@@ -32,7 +32,7 @@ debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Sc
 
 set.seed(1)                                   # reproducible initial-condition draws
 model     <- "millennial"
-scen      <- read_scenarios("Data/scenarios.xlsx")
+scen      <- read_scenarios("Data")
 scenarios <- names(scen)
 
 fig_dir <- "Results/figures"; dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
