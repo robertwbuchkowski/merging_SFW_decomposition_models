@@ -1,4 +1,4 @@
-model,scenario,animal,pool,pct,param
-millennial,Earthworm,Earthworm,A,56,k_b_slope_pint
-millennial,Isopod,Detritivore,Litter,-7.9,slope_pint_det_k_frag_litter
-millennial,Microarthropod,Detritivore,Litter,-33,slope_pint_det_k_frag_litter
+model,scenario,animal,pool,pct,param,notes
+millennial,Earthworm,Earthworm,A,56,k_b_slope_pint,
+millennial,Isopod,Detritivore,Litter,-8.4,slope_pint_det_k_frag_litter,"Litter mass loss 0.0489 g d-1 without and 0.0534 g d-1 with woodlice (+9.2%); equilibrium litter = 0.0489/0.0534 - 1 = -8.4%"
+millennial,Microarthropod,Detritivore,Litter,-33,slope_pint_det_k_frag_litter,"Litter decomposition rate 0.4 without and 0.6 with microarthropods (+50%); equilibrium litter = 0.4/0.6 - 1 = -33%"
