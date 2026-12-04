@@ -136,6 +136,9 @@ pawn      <- bind_rows(lapply(sob, `[[`, "pawn")) %>%
 write_csv(indices,   file.path(res_dir, "sobol_indices.csv"))
 write_csv(summ,      file.path(res_dir, "sobol_summary.csv"))
 write_csv(pawn,      file.path(res_dir, "sobol_pawn.csv"))
+# intercept / slope ranges fitted by Scripts/1 vs the sampled ranges
+write_csv(bind_rows(lapply(sob, `[[`, "range_check")),
+          file.path(res_dir, "sobol_fitted_range_check.csv"))
 saveRDS(lapply(sob, function(x) x[c("design", "samples", "targets")]),
         file.path(res_dir, "sobol_runs.rds"))
 

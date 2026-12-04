@@ -21,8 +21,9 @@
 # slope at reference 0 (see R/reference_biomass.R):
 #     intercept k0 = k (1 - s f R),   slope s0 = s / (1 - s f R)
 # All of these give the same fitted effect. Their range is the uncertainty of
-# the intercept and slope, which Scripts/4 (uncertainty) and Scripts/6
-# (Sobol') sample uniformly (effect_range_file in R/sensitivity_settings.R).
+# the intercept and slope: Scripts/4 (uncertainty) and Scripts/6 (Sobol')
+# widen these parameters' SD where needed so their sampled range covers it
+# (effect_range_file in R/sensitivity_settings.R).
 # Reference biomasses at which the target effect cannot be reached are
 # reported as infeasible.
 #

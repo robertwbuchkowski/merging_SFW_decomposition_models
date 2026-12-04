@@ -16,8 +16,8 @@
 # rewrites each fit in the ref = 0 form used everywhere else:
 #   k (1 + s (D - fR)) = k0 (1 + s0 D)  with  k0 = k (1 - s f R),  s0 = s / (1 - s f R)
 # Every (k0, s0) pair gives the same fitted effect. Their range across the
-# reference fractions is the uncertainty in the intercept and slope, used as
-# a uniform range for these parameters by Scripts/4 and 6
+# reference fractions is the uncertainty in the intercept and slope: Scripts/4
+# and 6 widen these parameters' SD where needed so the sampled range covers it
 # (Results/fitted_intercept_slope_ranges.csv; effect_range_file in
 # R/sensitivity_settings.R).
 #
@@ -121,7 +121,7 @@ fit_reference_series <- function(scenario, fracs, scen, fitted, effect_spec,
   do.call(rbind, rows)
 }
 
-# reference_ranges(): uniform range of each intercept and slope (ref = 0 form)
+# reference_ranges(): range of each intercept and slope (ref = 0 form)
 # over the feasible reference fractions, one row per scenario x parameter
 reference_ranges <- function(fits) {
   ok <- fits[fits$status %in% c("fitted", "Scripts/1 fit"), , drop = FALSE]

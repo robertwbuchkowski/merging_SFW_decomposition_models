@@ -147,12 +147,16 @@ unc_row <- function(scenario, param) {
 #          bounds of param_bounds()
 #   bound_hit  which side(s) were cut and why, e.g. "lower:positive",
 #          "upper:Max", "lower:proportion; upper:proportion" ("" = none)
+# cover = c(lo, hi): a range the analysed range must include (the intercept /
+#   slope ranges fitted by Scripts/1). If default +/- 2 sd does not reach it,
+#   the sd is raised until it does (source gets "+widened"); a reported Min/Max
+#   is not allowed to cut into it. Physical bounds still apply.
 # use_reported_sd = FALSE ignores reported SDs and use_minmax = FALSE ignores the
 # reported Min/Max entirely (no SD reduction, no cut), so every parameter gets
 # SD = cv_default x |default| cut only at the physical bounds (a uniform-CV
 # check; the analyses use the defaults, TRUE).
 param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
-                          use_minmax = TRUE) {
+                          use_minmax = TRUE, cover = NULL) {
   r <- unc_row(scenario, param)
   has_mm <- use_minmax && !is.null(r) && is.finite(r$min) && is.finite(r$max) && r$max > r$min
   if (use_reported_sd && !is.null(r) && is.finite(r$sd_reported)) {
@@ -161,10 +165,18 @@ param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
     sd <- cv_default * abs(default); src <- "CV-default"
     if (has_mm && (r$max - r$min) / 4 < sd) { sd <- (r$max - r$min) / 4; src <- "CV-MinMax" }
   }
+  sd_before <- sd
+  has_cover <- length(cover) == 2 && all(is.finite(cover))
+  if (has_cover) {                    # widen so +/- 2 sd reaches the fitted range
+    need <- max(default - cover[1], cover[2] - default, 0) / 2
+    if (need > sd) { sd <- need; src <- paste0(src, "+widened") }
+  }
   lo <- default - 2 * sd; hi <- default + 2 * sd; hit <- character(0)
   if (has_mm) {
-    if (lo < r$min) { lo <- r$min; hit <- c(hit, "lower:Min") }
-    if (hi > r$max) { hi <- r$max; hit <- c(hit, "upper:Max") }
+    min_cut <- if (has_cover) min(r$min, cover[1]) else r$min
+    max_cut <- if (has_cover) max(r$max, cover[2]) else r$max
+    if (lo < min_cut) { lo <- min_cut; hit <- c(hit, "lower:Min") }
+    if (hi > max_cut) { hi <- max_cut; hit <- c(hit, "upper:Max") }
   }
   b <- param_bounds(param, default); why <- attr(b, "why")
   if (lo < b[1]) { lo <- b[1]; hit <- c(hit, paste0("lower:", why[1])) }
@@ -174,7 +186,10 @@ param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
   }
   list(sd = sd, cv = if (default != 0) sd / abs(default) else NA_real_,
        source = src, lo = lo, hi = hi, centre = default,
-       bound_hit = paste(hit, collapse = "; "))
+       bound_hit = paste(hit, collapse = "; "),
+       sd_unwidened = sd_before,
+       fit_lo = if (has_cover) cover[1] else NA_real_,
+       fit_hi = if (has_cover) cover[2] else NA_real_)
 }
 
 #------------------------------------------------------------------------#

@@ -216,6 +216,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
     if (is.finite(ds$lo) && is.finite(ds$hi) && ds$hi > ds$lo) dists[[p]] <- ds
   }
   pn <- names(dists)
+  range_check <- report_fitted_range_check(dists, scenario)
 
   # every parameter is its own factor (no screening)
   factors <- setNames(as.list(pn), pn)
@@ -307,7 +308,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
   samples$realistic[seq_len(2 * N)] <- realistic
 
   list(indices = si_tab, pawn = pawn, summary = summ,
-       samples = samples, design = des, targets = tg)
+       samples = samples, design = des, targets = tg, range_check = range_check)
 }
 
 #------------------------------------------------------------------------#

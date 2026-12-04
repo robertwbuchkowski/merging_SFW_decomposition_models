@@ -139,6 +139,8 @@ write_csv(up$samples,     file.path(res_dir, "animal_effect_uncertainty_samples.
 write_csv(up$summary,     file.path(res_dir, "animal_effect_uncertainty_summary.csv"))
 write_csv(up$diagnostics, file.path(res_dir, "animal_effect_uncertainty_diagnostics.csv"))
 write_csv(up$inputs,      file.path(res_dir, "animal_effect_uncertainty_inputs.csv"))
+# (its columns sd_unwidened, fitted_range_lo/hi show the check against the
+#  intercept / slope ranges fitted by Scripts/1)
 write_csv(up$targets,     file.path(res_dir, "baseline_targets_used.csv"))
 
 # manuscript tables: default + median (95% interval), two significant figures

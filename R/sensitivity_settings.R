@@ -63,9 +63,11 @@ uniform_params <- list()
 # Scripts/1_fit_all_animals.R therefore also refits the effect for reference biomasses of 0-100% of the equilibrium biomass and
 # writes the resulting range of the intercept (k_b, k_frag_litter) and slope
 # (k_b_slope_pint, slope_pint_det_k_frag_litter) per scenario. When that file
-# exists, these parameters are drawn UNIFORMLY, in the scenarios it lists,
-# from the lowest to the highest value of that range and of their usual
-# SD-rule range (so they keep their own uncertainty too). The model itself
+# exists, these parameters are still drawn from the usual SD rule (reported SD,
+# else CV = cv_default), but the analysed range (+/- 2 SD) is CHECKED against
+# the fitted range: if it does not cover it, the SD is increased until it does
+# (up_distribution() / param_sd_info()), so the analyses are not too certain.
+# The model itself
 # always uses a reference of 0 (nontrophic_ref_frac = 0 in config/millennial_parameters.csv).
 effect_range_file <- "Results/fitted_intercept_slope_ranges.csv"
 effect_ranges <- if (file.exists(effect_range_file))

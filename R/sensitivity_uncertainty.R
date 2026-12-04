@@ -28,33 +28,57 @@ q_trunc_norm <- function(u, mean, sd, lo, hi) {
 # model value with the standard deviation from param_sd_info() (reported SD,
 # else CV = cv_default, reduced by a reported Min/Max), truncated to the
 # analysed range (+/- 2 SD, reported Min/Max, physical bounds).
-# Exceptions, drawn uniformly: the intercepts and slopes of the non-trophic
-# effects in the scenarios listed in effect_ranges (from
-# Results/fitted_intercept_slope_ranges.csv, written by Scripts/1), and any
-# parameter in uniform_params.
+# Check for the intercepts and slopes of the non-trophic effects (k_b,
+# k_frag_litter, k_b_slope_pint, slope_pint_det_k_frag_litter): the range
+# fitted by Scripts/1 across reference biomasses
+# (Results/fitted_intercept_slope_ranges.csv, read into effect_ranges) must
+# lie inside the analysed range; if it does not, the SD is increased until
+# +/- 2 SD covers it (sd_source "...+widened"; see param_sd_info()).
+# Any parameter in uniform_params is drawn uniformly instead.
 up_distribution <- function(scenario, p, d0) {
-  er <- if (exists("effect_ranges") && !is.null(effect_ranges))
-    effect_ranges[effect_ranges$scenario == scenario & effect_ranges$parameter == p, ,
-                  drop = FALSE] else NULL
-  if (!is.null(er) && nrow(er) && is.finite(er$lo[1]) && is.finite(er$hi[1]) &&
-      er$hi[1] > er$lo[1]) {
-    # uniform over the reference-biomass range joined with the usual SD-rule
-    # range, so the parameter keeps its own uncertainty as well
-    s  <- param_sd_info(scenario, p, d0)
-    lo <- min(er$lo[1], s$lo, d0); hi <- max(er$hi[1], s$hi, d0)
-    return(list(dist = "uniform", lo = lo, hi = hi, centre = d0, spread = NA_real_,
-                cv = NA_real_, sd_source = paste0("uniform: reference-biomass range + ",
-                                                  s$source, " range"),
-                bound_hit = s$bound_hit))
-  }
   if (p %in% names(uniform_params)) {           # fixed range, uniform
     r <- uniform_params[[p]]
     return(list(dist = "uniform", lo = r[1], hi = r[2], centre = d0, spread = NA_real_,
-                cv = NA_real_, sd_source = "uniform", bound_hit = ""))
+                cv = NA_real_, sd_source = "uniform", bound_hit = "",
+                sd_unwidened = NA_real_, fit_lo = NA_real_, fit_hi = NA_real_))
   }
-  s <- param_sd_info(scenario, p, d0)
+  er <- if (exists("effect_ranges") && !is.null(effect_ranges))
+    effect_ranges[effect_ranges$scenario == scenario & effect_ranges$parameter == p, ,
+                  drop = FALSE] else NULL
+  cover <- if (!is.null(er) && nrow(er) && is.finite(er$lo[1]) && is.finite(er$hi[1]))
+    c(er$lo[1], er$hi[1]) else NULL
+  s <- param_sd_info(scenario, p, d0, cover = cover)
   list(dist = "truncated normal", lo = s$lo, hi = s$hi, centre = s$centre,
-       spread = s$sd, cv = s$cv, sd_source = s$source, bound_hit = s$bound_hit)
+       spread = s$sd, cv = s$cv, sd_source = s$source, bound_hit = s$bound_hit,
+       sd_unwidened = s$sd_unwidened, fit_lo = s$fit_lo, fit_hi = s$fit_hi)
+}
+
+# report_fitted_range_check(): print, for each parameter with a fitted
+# intercept/slope range, that range, the SD before and after widening and the
+# sampled range, and whether the sampled range covers the fitted range.
+# Returns the table invisibly (also written by Scripts/4 and 6).
+report_fitted_range_check <- function(dists, scenario) {
+  pn <- names(dists)[vapply(dists, function(d) is.finite(d$fit_lo), logical(1))]
+  if (!length(pn)) return(invisible(NULL))
+  tab <- data.frame(
+    scenario = scenario, parameter = pn,
+    fit_lo = vapply(dists[pn], `[[`, 0, "fit_lo"), fit_hi = vapply(dists[pn], `[[`, 0, "fit_hi"),
+    sd_before = vapply(dists[pn], `[[`, 0, "sd_unwidened"),
+    sd_used   = vapply(dists[pn], `[[`, 0, "spread"),
+    sample_lo = vapply(dists[pn], `[[`, 0, "lo"), sample_hi = vapply(dists[pn], `[[`, 0, "hi"),
+    sd_source = vapply(dists[pn], `[[`, "", "sd_source"),
+    row.names = NULL)
+  tab$widened <- tab$sd_used > tab$sd_before
+  tol <- 1e-9 * pmax(abs(tab$fit_lo), abs(tab$fit_hi))
+  tab$covers  <- tab$sample_lo <= tab$fit_lo + tol & tab$sample_hi >= tab$fit_hi - tol
+  cat(sprintf("  fitted-range check [%s]:\n", scenario))
+  for (i in seq_len(nrow(tab)))
+    cat(sprintf("    %-30s fitted %.4g to %.4g | SD %.4g -> %.4g%s | sampled %.4g to %.4g%s\n",
+                tab$parameter[i], tab$fit_lo[i], tab$fit_hi[i], tab$sd_before[i],
+                tab$sd_used[i], if (tab$widened[i]) " (widened)" else "",
+                tab$sample_lo[i], tab$sample_hi[i],
+                if (tab$covers[i]) "" else "  ** does NOT cover the fitted range (physical bound) **"))
+  invisible(tab)
 }
 
 #------------------------------------------------------------------------#
@@ -253,7 +277,11 @@ run_uncertainty_propagation_fn <- function() {
       sd = vapply(dists, `[[`, 0, "spread"), cv = vapply(dists, `[[`, 0, "cv"),
       lo = vapply(dists, `[[`, 0, "lo"), hi = vapply(dists, `[[`, 0, "hi"),
       bound_hit = vapply(dists, `[[`, "", "bound_hit"),
+      sd_unwidened = vapply(dists, `[[`, 0, "sd_unwidened"),
+      fitted_range_lo = vapply(dists, `[[`, 0, "fit_lo"),
+      fitted_range_hi = vapply(dists, `[[`, 0, "fit_hi"),
       row.names = NULL)
+    report_fitted_range_check(dists, scenario)
 
     # realism targets
     tg <- targets_for(scenario, base_pair, user_targets)

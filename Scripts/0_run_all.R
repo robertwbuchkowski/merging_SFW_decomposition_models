@@ -42,8 +42,9 @@
 #                                      sources, to copy into Word
 #   * FIGURES: every figure goes to Results/figures/.
 #   * PARAMETER RANGES (steps 4 and 6): SD reported in scenario_parameters.csv, else
-#     CV = cv_default (0.25) in R/sensitivity_settings.R; the intercepts and
-#     slopes of the non-trophic effects are uniform over the ranges fitted in step 1.
+#     CV = cv_default (0.25) in R/sensitivity_settings.R; for the intercepts and
+#     slopes of the non-trophic effects the SD is widened where needed so the
+#     sampled range covers the range fitted in step 1.
 #   * FORCING: steps 1, 2 and 4-7 use the EQUILIBRIUM under constant mean
 #     climate forcing. Only step 3 simulates the seasonal dynamics (the
 #     seasonal spin-up and the animal-invasion trajectories), with the feeding
