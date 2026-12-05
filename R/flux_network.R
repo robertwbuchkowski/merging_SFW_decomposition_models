@@ -392,8 +392,8 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
   if (is.null(title))
     title <- sprintf("Carbon fluxes at equilibrium: %s",
                      if (exists("pretty_scenario")) pretty_scenario(net$scenario) else net$scenario)
-  subtitle <- paste0("Arrows: fluxes (g C m⁻² yr⁻¹). Boxes: stocks ",
-                     "(g C m⁻²). Equilibrium under constant mean climate.",
+  subtitle <- paste0("Arrows: fluxes (g C m\u207b\u00b2 yr\u207b\u00b9). Boxes: stocks ",
+                     "(g C m\u207b\u00b2). Equilibrium under constant mean climate.",
                      if ("delta" %in% panels)
                        "\nChange panel: blue = larger with animals, red = smaller."
                      else "")
@@ -410,7 +410,7 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
                                  uniform_text = FALSE) {
   panels <- intersect(c("baseline", "animal", "delta"), panels)
   panel_lab <- c(baseline = "Without animals", animal = "With animals",
-                 delta = "Change (with − without animals)")
+                 delta = "Change (with \u2212 without animals)")
   if (!is.null(panel_names)) panel_lab[names(panel_names)] <- panel_names
   nodes <- .relabel_nodes(.nodes_at(y_scale), net$scenario)
   lim <- .flux_limits(hw, hh, stub_len, drop_inputs, y_scale)
@@ -459,7 +459,7 @@ plot_flux_network <- function(net, panels = c("baseline", "animal", "delta"),
       id <- paste(pn, "stub", j)
       paths[[id]] <- data.frame(panel = plab, id = id, x = xs, y = ys,
                                 lw = width_of(v, pn), col = col_of(v, pn))
-      word <- c(IN = "NPP", CO2 = "CO₂", LEACH = "Leached")[[s$kind]]
+      word <- c(IN = "NPP", CO2 = "CO\u2082", LEACH = "Leached")[[s$kind]]
       txt  <- paste(word, .fmt_flux(v, signed))
       tx <- fx + s$dx * 0.15; ty <- fy + s$dy * 0.15
       hj <- if (s$dx > 0) 0 else if (s$dx < 0) 1 else 0.5
@@ -777,7 +777,7 @@ plot_flux_network_wiring <- function(width = 6.5, label_size = 2.3, node_size = 
     stubs[[j]] <- data.frame(id = paste("stub", j), x = xs, y = ys)
     stub_txt[[j]] <- data.frame(
       x = fx + s$dx * 0.15, y = fy + s$dy * 0.15,
-      label = c(IN = "NPP", CO2 = "CO₂", LEACH = "Leached")[[s$kind]],
+      label = c(IN = "NPP", CO2 = "CO\u2082", LEACH = "Leached")[[s$kind]],
       hjust = if (s$dx > 0) 0 else if (s$dx < 0) 1 else 0.5,
       vjust = if (s$dy > 0) 0 else if (s$dy < 0) 1 else 0.5)
   }
@@ -919,30 +919,33 @@ flux_mass_balance <- function(net, pair = NULL, tol = 1e-4, per_year = 365, warn
 # plot_flux_network_summary(): the simplified multi-scenario figure.
 #   (a) model structure: every flux, no values; NPP box feeding the plant
 #       litter / root / CWD pools; animal links in orange
-#   key: arrow widths, arrow classes, pool fill
+#   key: arrow widths, arrow colours, the pool % colour scale, animal symbol
 #   one panel per scenario, each showing the change (with - without animals):
-#     arrows   one width scale (sqrt) for ALL scenario panels;
-#              large change (>= sig_frac of the panel's largest): blue
-#              (larger) / red (smaller), value shown (2 significant digits);
-#              small change: grey; no change (|change| < zero_tol): faint dashed
-#     boxes    fill = % change of the stock (red-white-blue, clamped at
-#              +/- pct_clamp); % written in every pool box; the added
-#              animal in the animal colour; pools absent from the
-#              scenario are not drawn
+#     numbers  ABSOLUTE change with sign: pools in g C m-2 (every pool box;
+#              not the added animal), fluxes in g C m-2 yr-1 (on changes >=
+#              sig_frac of the panel's largest, 2 significant digits)
+#     arrows   coloured by direction: large change blue (larger) / red
+#              (smaller), number in the same colour; small change grey; no
+#              change (|change| < zero_tol) faint dashed
+#     boxes    fill = % change of the stock on a red-grey-blue square-root
+#              scale (clamped at +/- pct_clamp); the added animal in the
+#              animal colour
+#     widths   absolute change, one (sqrt) scale for ALL scenario panels
+#     pools absent from the scenario are not drawn
 #     NPP      box with the input arrows (inputs are fixed, so they show as no
 #              change unless a scenario changes them)
 # layout "portrait": one column (structure, key, scenarios), page height;
 #        "landscape": structure + key on top, scenarios 2 x 2 below.
 # Returns list(plot, width, height) in inches. Needs the patchwork package.
 plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
-                                      sig_frac = 0.10, zero_tol = 5e-4, pct_clamp = 40,
+                                      sig_frac = 0.10, zero_tol = 5e-4, pct_clamp = 50,
                                       titles = NULL) {
   layout <- match.arg(layout)
   if (!requireNamespace("patchwork", quietly = TRUE))
     stop("plot_flux_network_summary() needs the 'patchwork' package.")
-  U <- list(minus = "−", co2 = "CO₂", le = "≤", ge = "≥",
-            units = "g C m⁻² yr⁻¹")
-  red <- "#b2182b"; blue <- "#2166ac"; grey <- "grey60"; faint <- "grey80"
+  U <- list(minus = "\u2212", co2 = "CO\u2082", le = "\u2264", ge = "\u2265",
+            units = "g C m\u207b\u00b2 yr\u207b\u00b9")
+  red <- "#b2182b"; blue <- "#2166ac"; mid_col <- "#d9d9d9"; grey <- "grey60"; faint <- "grey80"
   animal_fill <- "#fbd5b5"; npp_fill <- "#d9ead3"
 
   # geometry: y_scale 0.75 / hh 0.55 is the most compact layout that
@@ -964,6 +967,13 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   box_tsize <- min(2.4, (2 * hw - 0.25) / (0.6 * 11 * upm),  # 11 characters wide
                    (2 * hh - 0.08) / (2 * upm))               # two lines high
   geo <- .network_paths(hw, hh, ys); key_geo <- paste(geo$from, geo$to)
+  # herb roots -> root herbivores: bent outwards so its number clears the arrow
+  k_rh <- match("C_root_herb RootHerb", key_geo)
+  if (!is.na(k_rh)) {
+    a <- match(c("C_root_herb", "RootHerb"), nodes0$pool)
+    geo$path[[k_rh]] <- .edge_path(nodes0$x[a[1]], nodes0$y[a[1]], nodes0$x[a[2]], nodes0$y[a[2]],
+                                   -0.75, hw, hh)
+  }
   ahead <- function(f = 1) grid::arrow(length = grid::unit(0.12 * f * max(tscale, 0.8), "cm"),
                                        type = "closed")
   title_theme <- ggplot2::theme(
@@ -982,10 +992,24 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
     for (p in names(m)) nodes$label[nodes$pool == p] <- m[[p]]
     nodes
   }
-  fmt2 <- function(x) {                                       # 2 significant digits
-    s <- formatC(signif(abs(x), 2), format = "fg", digits = 2, big.mark = ",")
-    sub("\\.$", "", trimws(s))
+  # signed absolute change, 2 significant digits ("0" below 0.005)
+  fmt_signed <- function(x) {
+    vapply(x, function(v) {
+      if (!is.finite(v) || abs(v) < 0.005) return("0")
+      s <- formatC(signif(abs(v), 2), format = "fg", digits = 2, big.mark = ",")
+      s <- sub("\\.$", "", trimws(s))
+      paste0(if (v > 0) "+" else U$minus, s)
+    }, "")
   }
+  # % change of the no-animal value (new with animals = +Inf), and its colour
+  # on ONE diverging scale for pools and fluxes: red (smaller) - light grey
+  # (unchanged) - blue (larger), clamped at +/- pct_clamp. The middle is grey,
+  # not white, so small changes stay visible as arrows on a white page. The
+  # scale is square-root (pct_pos()), so changes of a few % are visibly tinted.
+  pct_of  <- function(d, b) ifelse(abs(b) > 0, 100 * d / abs(b), ifelse(d > 0, Inf, -Inf))
+  pct_pos <- function(p) sign(p) * sqrt(pmin(1, abs(p) / pct_clamp))    # -1 .. 1
+  pal     <- grDevices::colorRampPalette(c(red, "#f4a582", mid_col, "#92c5de", blue))(201)
+  pct_col <- function(p) pal[round(100 + 100 * pct_pos(p)) + 1]
   # NPP input arrows: from the NPP box straight down to each receiving pool
   npp_path <- function(pool, nodes) {
     k <- match(pool, nodes$pool)
@@ -1000,6 +1024,9 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   #----------------------------------------------------------------------#
   # one scenario panel
   #----------------------------------------------------------------------#
+  # numbers = absolute change (pools g C m-2, fluxes g C m-2 yr-1), with sign;
+  # colour = % change of the no-animal value, ONE scale for pools and fluxes
+  # (pct_pal(); a flux that only exists with animals counts as >= +pct_clamp)
   scenario_panel <- function(net, title) {
     nodes <- box_label(nodes0, net$scenario)
     st <- net$stocks[match(nodes$pool, net$stocks$pool), ]
@@ -1011,76 +1038,74 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
     pe$g <- match(paste(pe$from, pe$to), key_geo)
     ins <- e[e$from == "IN" & e$to %in% nodes$pool & pmax(abs(e$baseline), abs(e$animal)) > 0, ]
     stubs <- .flux_stubs[.flux_stubs$kind != "IN" & .flux_stubs$pool %in% nodes$pool, ]
-    stubs$delta <- mapply(function(p, k) sum(e$delta[e$from == p & e$to == k]), stubs$pool, stubs$kind)
-    stubs$ref   <- mapply(function(p, k) sum(pmax(abs(e$baseline), abs(e$animal))[e$from == p & e$to == k]),
-                          stubs$pool, stubs$kind)
-    stubs <- stubs[stubs$ref > 0, ]
+    sumk <- function(col) mapply(function(p, k) sum(e[[col]][e$from == p & e$to == k]),
+                                 stubs$pool, stubs$kind)
+    stubs$delta <- sumk("delta"); stubs$baseline <- sumk("baseline"); stubs$animal <- sumk("animal")
+    stubs <- stubs[pmax(abs(stubs$baseline), abs(stubs$animal)) > 0, ]
     pmax_d <- max(abs(c(pe$delta, stubs$delta, ins$delta)))
 
-    cls  <- function(v) ifelse(abs(v) < zero_tol, "none",
-                        ifelse(abs(v) >= sig_frac * pmax_d, "large", "small"))
-    colr <- function(v, cl) ifelse(cl == "none", faint, ifelse(cl == "small", grey,
-                                   ifelse(v > 0, blue, red)))
-    lwc  <- function(v, cl) ifelse(cl == "none", 0.2, lw_of(v))
-    ltc  <- function(cl) ifelse(cl == "none", "22", "solid")
-    pe$cls <- cls(pe$delta); stubs$cls <- cls(stubs$delta); ins$cls <- cls(ins$delta)
+    # arrows coloured by direction: large change (>= sig_frac of the panel's
+    # largest) blue (larger) / red (smaller), with its number in the same
+    # colour; small change grey; no change (|change| < zero_tol) faint dashed
+    none <- function(v) abs(v) < zero_tol
+    big  <- function(v) !none(v) & abs(v) >= sig_frac * pmax_d
+    colf <- function(d, b = NULL) ifelse(none(d), faint, ifelse(!big(d), grey,
+                                         ifelse(d > 0, blue, red)))
+    lwc  <- function(d) ifelse(none(d), 0.2, lw_of(d))
+    ltc  <- function(d) ifelse(none(d), "22", "solid")
 
-    ord <- order(match(pe$cls, c("none", "small", "large")), abs(pe$delta))
+    ord <- order(!none(pe$delta), abs(pe$delta))
     paths <- do.call(rbind, lapply(ord, function(i) {
       p <- geo$path[[pe$g[i]]]
-      data.frame(id = paste("e", i), x = p$x, y = p$y, lw = lwc(pe$delta[i], pe$cls[i]),
-                 col = colr(pe$delta[i], pe$cls[i]), lt = ltc(pe$cls[i]))
+      data.frame(id = paste("e", i), x = p$x, y = p$y, lw = lwc(pe$delta[i]),
+                 col = colf(pe$delta[i], pe$baseline[i]), lt = ltc(pe$delta[i]))
     }))
-    # NPP inputs
     ipaths <- do.call(rbind, lapply(seq_len(nrow(ins)), function(i) {
       p <- npp_path(ins$to[i], nodes)
-      data.frame(id = paste("in", i), x = p$x, y = p$y, lw = lwc(ins$delta[i], ins$cls[i]),
-                 col = colr(ins$delta[i], ins$cls[i]), lt = ltc(ins$cls[i]))
+      data.frame(id = paste("in", i), x = p$x, y = p$y, lw = lwc(ins$delta[i]),
+                 col = colf(ins$delta[i], ins$baseline[i]), lt = ltc(ins$delta[i]))
     }))
     paths <- rbind(ipaths, paths)
 
-    # loss arrows: always named, value when large
+    # loss arrows: always named, number when large
     fixed <- matrix(numeric(0), ncol = 4); stxt <- list(); spath <- list()
     for (j in seq_len(nrow(stubs))) {
       s <- stubs[j, ]; k <- match(s$pool, nodes$pool)
       ex <- nodes$x[k] + s$dx * (hw + 0.12); ey <- nodes$y[k] + s$dy * (hh + 0.12)
       fx <- ex + s$dx * stub_len;            fy <- ey + s$dy * stub_len
       spath[[j]] <- data.frame(id = paste("s", j), x = c(ex, fx), y = c(ey, fy),
-                               lw = lwc(s$delta, s$cls), col = colr(s$delta, s$cls), lt = ltc(s$cls))
+                               lw = lwc(s$delta), col = colf(s$delta, s$baseline), lt = ltc(s$delta))
       word <- c(CO2 = U$co2, LEACH = "Leached")[[s$kind]]
-      txt  <- if (s$cls == "large") paste(word, fmt2(s$delta)) else word
+      txt  <- if (big(s$delta)) paste(word, fmt_signed(s$delta)) else word
       hj <- if (s$dx > 0) 0 else if (s$dx < 0) 1 else 0.5
       vj <- if (s$dy > 0) 0 else if (s$dy < 0) 1 else 0.5
       tx <- fx + s$dx * 0.15; ty <- fy + s$dy * 0.15
       stxt[[j]] <- data.frame(x = tx, y = ty, label = txt, hjust = hj, vjust = vj,
-                              col = if (s$cls == "large") colr(s$delta, s$cls) else "grey45",
-                              face = if (s$cls == "large") "bold" else "plain")
+                              face = if (big(s$delta)) "bold" else "plain",
+                              col = if (big(s$delta)) colf(s$delta) else "grey45")
       tw <- nchar(txt) * char_w
       fixed <- rbind(fixed, c(tx - hj * tw, tx + (1 - hj) * tw, ty - vj * line_h, ty + (1 - vj) * line_h))
     }
     paths <- rbind(paths, do.call(rbind, spath)); stxt <- do.call(rbind, stxt)
 
-    # values on every large change (pool-to-pool and NPP inputs)
-    lp <- c(lapply(which(pe$cls == "large"), function(i) geo$path[[pe$g[i]]]),
-            lapply(which(ins$cls == "large"), function(i) npp_path(ins$to[i], nodes)))
-    lv <- c(pe$delta[pe$cls == "large"], ins$delta[ins$cls == "large"])
+    # numbers on every large change (pool-to-pool and NPP inputs)
+    lp <- c(lapply(which(big(pe$delta)), function(i) geo$path[[pe$g[i]]]),
+            lapply(which(big(ins$delta)), function(i) npp_path(ins$to[i], nodes)))
+    lv <- c(pe$delta[big(pe$delta)], ins$delta[big(ins$delta)])
     labs <- NULL
     if (length(lv)) {
       box_rects <- rbind(cbind(nodes$x - hw, nodes$x + hw, nodes$y - hh, nodes$y + hh),
                          c(npp_x, npp_y - hh, npp_y + hh))
-      l <- data.frame(label = fmt2(lv), col = colr(lv, rep("large", length(lv))))
+      l <- data.frame(label = fmt_signed(lv), col = colf(lv))
       labs <- .place_labels(l, lp, box_rects, fixed, char_w, line_h)
     }
 
-    # boxes: fill and text = % change of the stock (every pool box)
+    # boxes: fill = % change, number = absolute change of the stock
+    # (the added animal: animal colour, name only)
     pct <- ifelse(st$baseline > 0, 100 * st$delta / st$baseline, NA)
-    nodes$pct <- pmax(-pct_clamp, pmin(pct_clamp, pct))
-    pct_txt <- ifelse(is.na(pct), "",
-               ifelse(abs(pct) >= 1, sprintf("%+.0f%%", pct),
-               ifelse(abs(pct) >= 0.05, sprintf("%+.1f%%", pct), "0%")))
-    pct_txt <- sub("-", U$minus, pct_txt)
-    nodes$text <- ifelse(is.na(pct), nodes$label, paste0(nodes$label, "\n", pct_txt))
-    nodes$tcol <- ifelse(!is.na(pct) & abs(pct) > 25, "white", "black")
+    nodes$fill <- ifelse(is.na(pct), animal_fill, pct_col(pct))
+    nodes$text <- ifelse(is.na(pct), nodes$label, paste0(nodes$label, "\n", fmt_signed(st$delta)))
+    nodes$tcol <- ifelse(!is.na(pct) & abs(pct_pos(pct)) > 0.75, "white", "black")
 
     ggplot2::ggplot() +
       ggplot2::geom_path(data = paths, ggplot2::aes(x, y, group = id, linewidth = lw,
@@ -1090,7 +1115,7 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
                          fill = npp_fill, colour = "grey40", linewidth = 0.25) +
       ggplot2::geom_text(data = npp_box, ggplot2::aes(x, y, label = label), size = box_tsize) +
       ggplot2::geom_rect(data = nodes, ggplot2::aes(xmin = x - hw, xmax = x + hw, ymin = y - hh,
-                                                    ymax = y + hh, fill = pct),
+                                                    ymax = y + hh, fill = fill),
                          colour = "grey40", linewidth = 0.25) +
       ggplot2::geom_text(data = nodes, ggplot2::aes(x, y, label = text, colour = tcol),
                          size = box_tsize, lineheight = 0.85) +
@@ -1099,11 +1124,8 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
           label.padding = grid::unit(0.04, "lines")) } +
       ggplot2::geom_text(data = stxt, ggplot2::aes(x, y, label = label, hjust = hjust, vjust = vjust,
                                                    colour = col, fontface = face), size = lab_size) +
-      ggplot2::scale_fill_gradient2(low = red, mid = "white", high = blue, midpoint = 0,
-                                    limits = c(-pct_clamp, pct_clamp), na.value = animal_fill,
-                                    guide = "none") +
-      ggplot2::scale_linewidth_identity() + ggplot2::scale_colour_identity() +
-      ggplot2::scale_linetype_identity() +
+      ggplot2::scale_fill_identity() + ggplot2::scale_linewidth_identity() +
+      ggplot2::scale_colour_identity() + ggplot2::scale_linetype_identity() +
       ggplot2::coord_fixed(xlim = lim$x, ylim = lim$y, expand = FALSE, clip = "off") +
       ggplot2::labs(title = title) + ggplot2::theme_void(base_size = 9) + title_theme
   }
@@ -1140,9 +1162,15 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   wide <- layout == "portrait"
   ks <- if (wide) 0.78 else 0.95 * max(tscale, 0.8)
   kv <- c(10, 100, 400)
+  head_txt <- function(x, y, lab) ggplot2::annotate("text", x = x, y = y, label = lab, hjust = 0,
+                                                    size = 3 * ks, fontface = "bold")
+  body_txt <- function(x, y, lab, col = "black") ggplot2::annotate("text", x = x, y = y, label = lab,
+                                                                   hjust = 0, size = 2.8 * ks, colour = col)
+  # block origins (heading position): widths, arrow colours, pool colours
   o_w <- c(0, 5.0)
-  o_c <- if (wide) c(6.3, 5.0) else c(4.2, 5.0)
-  o_f <- if (wide) c(14.8, 5.0) else c(0, 1.35)
+  o_c <- if (wide) c(5.4, 5.0) else c(4.6, 5.0)
+  o_f <- if (wide) c(14.1, 5.0) else c(0, 1.9)
+  bw  <- if (wide) 6.4 else 4.2                      # colour bar width
   yy  <- o_w[2] - c(0.7, 1.4, 2.1, 2.8)
   key_w <- data.frame(id = rep(1:3, each = 2), x = o_w[1] + rep(c(0, 1.4), 3),
                       y = rep(yy[1:3], each = 2), lw = rep(lw_of(kv), each = 2))
@@ -1151,37 +1179,40 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
                       col = rep(c(blue, red, grey, faint), each = 2),
                       lt = rep(c("solid", "solid", "solid", "22"), each = 2),
                       lw = rep(c(1.1, 1.1, 0.6, 0.25), each = 2))
-  fy <- if (wide) o_f[2] - 0.9 else o_f[2] - 0.6
-  fill_df <- data.frame(v = seq(-pct_clamp, pct_clamp, length.out = 81))
-  ay <- if (wide) fy - 1.45 else fy
-  ax <- o_f[1] + if (wide) 0.1 else 4.3
+  fy <- o_f[2] - 0.75
+  fill_df <- data.frame(t = seq(-1, 1, length.out = 101))          # bar in sqrt space
+  fill_df$col <- pal[round(100 + 100 * fill_df$t) + 1]
+  tick <- c(-pct_clamp, -pct_clamp * 0.2, -pct_clamp * 0.04, 0, pct_clamp * 0.04, pct_clamp * 0.2, pct_clamp)
+  tick_lab <- c(paste0(U$le, U$minus, pct_clamp), paste0(U$minus, abs(tick[2:3])), "0",
+                paste0("+", tick[5:6]), paste0(U$ge, "+", pct_clamp))
+  ox <- function(v) o_f[1] + (pct_pos(v) + 1) / 2 * bw
+  sx <- if (wide) o_f[1] else o_f[1] + bw + 0.6     # animal swatch
+  sy <- if (wide) fy - 1.15 else fy
   pk <- ggplot2::ggplot() +
-    ggplot2::annotate("text", x = o_w[1], y = o_w[2], label = paste0("Change in flux (", U$units, ")"),
-                      hjust = 0, size = 3 * ks, fontface = "bold") +
+    head_txt(o_w[1], o_w[2], "Change in flux") +
     ggplot2::geom_path(data = key_w, ggplot2::aes(x, y, group = id, linewidth = lw), colour = "grey30",
                        lineend = "butt", arrow = grid::arrow(length = grid::unit(0.12, "cm"), type = "closed")) +
-    ggplot2::annotate("text", x = o_w[1] + 1.65, y = yy[1:3], label = kv, hjust = 0, size = 2.8 * ks) +
+    body_txt(o_w[1] + 1.65, yy[1:3], paste(kv, U$units)) +
     ggplot2::geom_path(data = key_c, ggplot2::aes(x, y, group = id, colour = col, linetype = lt, linewidth = lw),
                        arrow = grid::arrow(length = grid::unit(0.12, "cm"), type = "closed")) +
-    ggplot2::annotate("text", x = o_c[1] + 1.65, y = o_c[2] - c(0.7, 1.4, 2.1, 2.8), hjust = 0,
-                      size = 2.8 * ks,
-                      label = c("larger with animals", "smaller with animals",
-                                paste0("small (<", 100 * sig_frac, "% of panel's largest)"), "no change")) +
-    ggplot2::annotate("text", x = o_f[1], y = o_f[2], hjust = 0, size = 3 * ks, fontface = "bold",
-                      label = if (wide) "Change in pool (%)" else "Change in pool (% of no-animal stock)") +
-    ggplot2::geom_tile(data = fill_df, ggplot2::aes(x = o_f[1] + 0.1 + (v + pct_clamp) / (2 * pct_clamp) * 3.6,
-                                                    y = fy, fill = v), height = 0.45, width = 3.6 / 80) +
-    ggplot2::annotate("text", x = o_f[1] + 0.1 + c(0, 0.5, 1) * 3.6, y = fy - 0.55, size = 2.6 * ks,
-                      label = c(paste0(U$le, U$minus, pct_clamp), "0", paste0(U$ge, "+", pct_clamp))) +
-    ggplot2::annotate("rect", xmin = ax, xmax = ax + 0.6, ymin = ay - 0.23, ymax = ay + 0.23,
+    body_txt(o_c[1] + 1.65, o_c[2] - c(0.7, 1.4, 2.1, 2.8),
+             c("larger with animals", "smaller with animals",
+               paste0("small (<", 100 * sig_frac, "% of largest)"), "no change")) +
+    head_txt(o_f[1], o_f[2], "Change in pool (% of no-animal stock)") +
+    ggplot2::geom_tile(data = fill_df, ggplot2::aes(x = o_f[1] + (t + 1) / 2 * bw, y = fy, fill = col),
+                       height = 0.45, width = bw / 100) +
+    ggplot2::annotate("text", x = ox(tick), y = fy - 0.5, size = 2.6 * ks, label = tick_lab) +
+    ggplot2::annotate("rect", xmin = sx, xmax = sx + 0.6, ymin = sy - 0.23, ymax = sy + 0.23,
                       fill = animal_fill, colour = "grey40", linewidth = 0.25) +
-    ggplot2::annotate("text", x = ax + 0.75, y = ay, label = "animal (absent without animals)",
-                      hjust = 0, size = 2.8 * ks) +
-    ggplot2::scale_linewidth_identity() + ggplot2::scale_colour_identity() +
-    ggplot2::scale_linetype_identity() +
-    ggplot2::scale_fill_gradient2(low = red, mid = "white", high = blue, guide = "none") +
-    ggplot2::coord_cartesian(xlim = c(0, if (wide) 21 else 10.5), ylim = c(if (wide) 1.6 else -0.2, 5.3),
-                             clip = "off") +
+    body_txt(sx + 0.75, sy, "animal (absent without animals)") +
+    ggplot2::annotate("text", x = if (wide) o_f[1] else 0, y = if (wide) sy - 1.0 else fy - 1.25,
+                      hjust = 0, size = 2.6 * ks, colour = "grey25",
+                      label = paste0("Numbers: change in g C m\u207b\u00b2 (pools) and ",
+                                     if (wide) "\n" else "", U$units, " (fluxes)")) +
+    ggplot2::scale_linewidth_identity() + ggplot2::scale_fill_identity() +
+    ggplot2::scale_colour_identity() + ggplot2::scale_linetype_identity() +
+    ggplot2::coord_cartesian(xlim = c(0, if (wide) 21 else 10.5),
+                             ylim = c(if (wide) 0.6 else -0.1, 5.3), clip = "off") +
     ggplot2::theme_void() + ggplot2::theme(plot.margin = ggplot2::margin(if (wide) 4 else 10, 4, 4, 10))
 
   #----------------------------------------------------------------------#
@@ -1194,7 +1225,7 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   ps <- Map(scenario_panel, nets, titles)
   ph <- panel_w * 0.94 * diff(lim$y) / diff(lim$x)
   if (layout == "portrait") {
-    kh <- 0.8
+    kh <- 1.1
     fig <- patchwork::wrap_plots(c(list(pa, pk), unname(ps)), ncol = 1,
                                  heights = c(ph, kh, rep(ph, length(ps))))
     fw <- panel_w + 0.15; fh <- (length(ps) + 1) * (ph + 0.22) + kh + 0.1
