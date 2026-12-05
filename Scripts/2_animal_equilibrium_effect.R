@@ -21,9 +21,15 @@
 #   Results/figures/flux_network_change_all_scenarios.png  the change panel of
 #     every scenario in one figure
 #   Results/figures/flux_network_wiring.png  how the model is wired (no values)
+#   Results/figures/flux_network_change_summary_portrait.png / _landscape.png
+#     simplified change figure: model structure with NPP inputs, a key, and one
+#     panel per scenario (one arrow-width scale, values on changes >= 10% of
+#     the panel's largest, % change in every pool box)
+#   Results/flux_network_mass_balance.csv  mass balance of every flux network
+#     (per pool and for the whole system, with and without animals)
 # Run from the project root. Requires Results/fitted_animal_params.csv from
 # Scripts/1_fit_all_animals.R when use_fitted_params = TRUE.
-library(pacman); p_load(deSolve, rootSolve, tidyverse)
+library(pacman); p_load(deSolve, rootSolve, tidyverse, patchwork)
 source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
 source("R/setup.R");           source("R/compare_functions.R")
 source("R/fit_animals.R");     source("R/dynamic_spinup.R")
@@ -109,6 +115,22 @@ animal_eq_effect <- do.call("rbind", animal_eq_effect)
 # change in carbon fluxes (with - without animals) of every scenario in one
 # figure, one panel per scenario
 save_flux_network_deltas(flux_nets, "Results/figures/flux_network_change_all_scenarios.png")
+
+# simplified change figure (portrait for the page, landscape for slides):
+# structure with NPP inputs, key, one panel per scenario
+save_flux_network_summary(flux_nets, "Results/figures/flux_network_change_summary_portrait.png",
+                          layout = "portrait")
+save_flux_network_summary(flux_nets, "Results/figures/flux_network_change_summary_landscape.png",
+                          layout = "landscape")
+
+# mass balance of every flux network: inflow - outflow per pool (~0 at
+# equilibrium), the model's own d/dt, and NPP in vs CO2 + leaching out
+flux_balance <- do.call(rbind, lapply(flux_nets, `[[`, "balance"))
+write_csv(flux_balance, "Results/flux_network_mass_balance.csv")
+cat(sprintf("\nFlux network mass balance: %d of %d checks balanced (largest |net| %.2g g C m-2 yr-1)\n",
+            sum(flux_balance$balanced), nrow(flux_balance), max(abs(flux_balance$net))))
+print(flux_balance[grepl("^SYSTEM", flux_balance$pool),
+                   c("scenario", "arm", "inflow", "outflow", "net", "balanced")], row.names = FALSE)
 
 # introductory figure: how the model is wired (every flux, no values), with
 # dashed lines from each animal to the flux its non-trophic
