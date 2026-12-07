@@ -2,7 +2,7 @@ Model,Scenario,StateVariable,InitialEq,Reference,Notes
 All,Earthworm,Earthworm,6.45,"Buchkowski et al. 2024; Buchkowski and Schmitz 2022 for average weight from WE plots; 25% dry weight, 50% carbon",InitialEq in workbook: = 172*0.3*0.25*0.5
 All,Isopod,Detritivore,0.305,"Buchkowski et al., 2019 for isopod weights",InitialEq in workbook: = 122*0.005*0.5
 All,Microarthropod,Detritivore,0.1,Seastedt and Crossley Jr 1983,
-All,RootHerbivore,RootHerb,0.1,"Franco e t al. 2020; Nemaplex; Ferris, 2010",
+All,RootHerbivore,RootHerb,0.1,"Franco et al. 2020; Nemaplex; Ferris, 2010",
 All,All,C_root_herb,200,Just to start spin-up,
 All,All,C_root_tree,2500,Just to start spin-up,
 Millennial,All,Litter,200,Just to start spin-up,

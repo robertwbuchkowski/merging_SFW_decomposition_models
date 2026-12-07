@@ -45,8 +45,11 @@ pretty_param <- function(x, scenario = NULL) {
 #               pct_claysilt in [0, 100], pH in [1, 14])
 #   positive    a positive value stays >= positive_floor_frac x value
 #   sign        a negative value stays <= 0
+#   no-animal floor  a positive non-trophic slope stays below the value at which
+#               the soil without the animal would hit the model's 0.001 floor
+#               (needs `parms`; see nontrophic_slope_ref in R/sensitivity_settings.R)
 # `default` (the parameter's model value) is needed for the sign rules.
-param_bounds <- function(param, default = NA_real_) {
+param_bounds <- function(param, default = NA_real_, parms = NULL) {
   lo <- -Inf; hi <- Inf; why <- c("", "")
   if (grepl("^(a_|p_)", param) && !param %in% bound_exempt_prefix) {
     lo <- 0; hi <- 1; why <- c("proportion", "proportion")
@@ -60,6 +63,15 @@ param_bounds <- function(param, default = NA_real_) {
       lo <- positive_floor_frac * default; why[1] <- "positive"
     }
     if (default < 0 && hi > 0) { hi <- 0; why[2] <- "sign" }
+  }
+  # cap on a positive non-trophic slope (needs the scenario's parms)
+  if (!is.null(parms) && exists("nontrophic_slope_ref") && param %in% names(nontrophic_slope_ref) &&
+      is.finite(default) && default > 0) {
+    ref <- (if (is.null(parms$nontrophic_ref_frac)) 0 else parms$nontrophic_ref_frac) *
+           (if (is.null(parms[[nontrophic_slope_ref[[param]]]])) 0 else parms[[nontrophic_slope_ref[[param]]]])
+    if (ref > 0 && (1 - nontrophic_slope_margin) / ref < hi) {
+      hi <- (1 - nontrophic_slope_margin) / ref; why[2] <- "no-animal floor"
+    }
   }
   structure(c(lo, hi), why = why)
 }
@@ -156,7 +168,7 @@ unc_row <- function(scenario, param) {
 # SD = cv_default x |default| cut only at the physical bounds (a uniform-CV
 # check; the analyses use the defaults, TRUE).
 param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
-                          use_minmax = TRUE, cover = NULL) {
+                          use_minmax = TRUE, cover = NULL, parms = NULL) {
   r <- unc_row(scenario, param)
   has_mm <- use_minmax && !is.null(r) && is.finite(r$min) && is.finite(r$max) && r$max > r$min
   if (use_reported_sd && !is.null(r) && is.finite(r$sd_reported)) {
@@ -178,7 +190,7 @@ param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
     if (lo < min_cut) { lo <- min_cut; hit <- c(hit, "lower:Min") }
     if (hi > max_cut) { hi <- max_cut; hit <- c(hit, "upper:Max") }
   }
-  b <- param_bounds(param, default); why <- attr(b, "why")
+  b <- param_bounds(param, default, parms); why <- attr(b, "why")
   if (lo < b[1]) { lo <- b[1]; hit <- c(hit, paste0("lower:", why[1])) }
   if (hi > b[2]) { hi <- b[2]; hit <- c(hit, paste0("upper:", why[2])) }
   if (lo > hi) {                      # model value outside the reported Min/Max

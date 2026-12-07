@@ -145,7 +145,9 @@ manuscript_parameter_tables <- function(dir = "Data",
             out$Value[j]  <- fmt_value(fs$value[i])
             tgt <- if (!is.null(targets))
               targets[targets$scenario == s & targets$param == fs$param[i], , drop = FALSE] else NULL
-            out$Source[j] <- if (!is.null(tgt) && nrow(tgt))
+            out$Source[j] <- if (grepl("^fitted", out$Source[j], ignore.case = TRUE))
+              out$Source[j]           # the reference already describes the fit
+            else if (!is.null(tgt) && nrow(tgt))
               sprintf("Fitted to a %s%% change in %s at equilibrium. %s",
                       if (tgt$pct[1] < 0) paste0("\u2212", -tgt$pct[1]) else paste0("+", tgt$pct[1]),
                       pool_words(tgt$pool[1]), out$Source[j])
@@ -178,10 +180,13 @@ manuscript_parameter_tables <- function(dir = "Data",
       Scenario  = ifelse(duplicated(r$scenario), "", lab(r$scenario)),
       Parameter = pretty_param(r$parameter, r$scenario),
       Role      = sub(" \\(.*", "", r$role),
-      `Value (reference 0%)` = fmt_value(r$default),
+      Default = fmt_value(r$default),
       Range     = paste0(fmt_value(r$lo), " to ", fmt_value(r$hi)),
       `Reference biomass` = paste0(pct(r$ref_frac_min), "\u2013", pct(r$ref_frac_max)),
       check.names = FALSE, stringsAsFactors = FALSE)
+    # the default is the value at the model's reference biomass
+    f0 <- if (!is.null(r$ref_frac_default)) r$ref_frac_default[1] else 0
+    names(t4)[names(t4) == "Default"] <- paste0("Default (reference ", pct(f0), ")")
     tabs[["Table 4 Non-trophic ranges"]] <- t4
   }
   tabs

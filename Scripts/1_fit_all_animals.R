@@ -13,13 +13,15 @@
 #
 # INTERCEPTS AND SLOPES OF THE NON-TROPHIC EFFECTS (earthworms -> aggregate
 # breakdown k_b; detritivores -> litter fragmentation k_frag_litter). The
-# default fit treats the model's k_b / k_frag_litter as the rate WITHOUT the
-# animal (reference biomass 0). Whether that rate belongs to the soil without
-# the animal or with it is unknown, so the effect is then refitted with the
-# default rate applying at reference biomasses of 0-100% of the equilibrium
-# biomass (ref_fracs below), and each fit is rewritten as an intercept and
-# slope at reference 0 (see R/reference_biomass.R):
-#     intercept k0 = k (1 - s f R),   slope s0 = s / (1 - s f R)
+# default fit treats the model's k_b / k_frag_litter as the rate with the
+# animal at the reference biomass f0 x its equilibrium biomass R
+# (nontrophic_ref_frac = f0 in config/millennial_parameters.csv, default 0.5).
+# Which biomass that rate really belongs to is unknown, so the effect is then
+# refitted with the default rate applying at reference biomasses f of 0-100%
+# of the equilibrium biomass (ref_fracs below), and each fit is rewritten as
+# an intercept and slope in the model's own form, reference f0 (see
+# R/reference_biomass.R):
+#     intercept k_d = k (1 - s (f - f0) R),   slope s_d = s / (1 - s (f - f0) R)
 # All of these give the same fitted effect. Their range is the uncertainty of
 # the intercept and slope: Scripts/4 (uncertainty) and Scripts/6 (Sobol')
 # widen these parameters' SD where needed so their sampled range covers it
@@ -235,7 +237,7 @@ if (do_effect_fitting && do_intercept_slope_ranges) {
 
   cat("\n========= Refits per reference biomass (fraction of equilibrium) =========\n")
   print(ref_fits[, c("scenario", "ref_frac", "status", "achieved_pct", "max_possible_pct",
-                     "intercept_ref0", "slope_ref0")], digits = 4, row.names = FALSE)
+                     "intercept_at_default", "slope_at_default")], digits = 4, row.names = FALSE)
   cat("\n========= Intercept and slope: default and range (used by Scripts/4, 6) =========\n")
   print(ref_ranges[, c("scenario", "parameter", "role", "default", "lo", "hi",
                        "ref_frac_max")], digits = 4, row.names = FALSE)

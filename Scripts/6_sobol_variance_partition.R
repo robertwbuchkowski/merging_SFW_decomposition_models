@@ -20,9 +20,7 @@
 #      (output_kurtosis in sobol_summary.csv). Indices outside [0, 1] are a
 #      symptom of this: they are Monte Carlo estimates, not bounded
 #      (n_index_outside_01 in sobol_summary.csv).
-#   2. PAWN (distribution-based) indices for every parameter from the same runs,
-#      robust to the heavy tails caused by regime shifts; a cross-check.
-#   3. REALISM FILTER reported separately (option A): Sobol' indices assume
+#   2. REALISM FILTER reported separately (option A): Sobol' indices assume
 #      independent inputs, so they are computed on the unfiltered design; the
 #      share of samples with a realistic baseline (targets of Scripts/4) and the
 #      effect among them are reported next to them.
@@ -43,10 +41,10 @@
 #                         (pct / rank / abs)
 #   sobol_summary.csv     per scenario x output: runs, failures, kurtosis, sum S,
 #                         interaction share, indices outside [0, 1], realism filter
-#   sobol_pawn.csv        PAWN for every parameter, per output
+#   sobol_fitted_range_check.csv  fitted intercept/slope ranges vs sampled ranges
 #   sobol_runs.rds        design and model output (to recompute indices)
 #   figures/sobol_indices.png (primary output), sobol_indices_<other outputs>.png,
-#   figures/sobol_pawn.png, sobol_realism.png
+#   figures/sobol_realism.png
 #
 # HELPER FUNCTIONS live in R/sobol_variance.R (sourced below).
 library(pacman); p_load(deSolve, rootSolve, tidyverse)
@@ -58,7 +56,7 @@ source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")   # model_clu
 source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds, realism filter
 source("R/sensitivity_helpers.R")     # parameter sets, ranges, model evaluation
 source("R/sensitivity_uncertainty.R") # sampling distributions, realism targets
-source("R/sobol_variance.R")          # Sobol' design and indices, PAWN
+source("R/sobol_variance.R")          # Sobol' design and indices
 source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
@@ -73,7 +71,6 @@ scenarios <- names(scen)
 sobol_N      <- 1000         # base rows; N (k + 2) model runs per scenario
 sobol_seed   <- 20261020
 sobol_boot_B <- 1000         # bootstrap replicates for the 95% CIs
-pawn_n_cond  <- 10           # PAWN conditioning classes
 sobol_primary <- "pct"       # output for the console checks and main figures:
                              # "pct" (% of no-animal soil + root C), "rank" (ranks
                              # of the % effect; robust) or "abs" (g C m-2)
@@ -130,12 +127,9 @@ indices   <- bind_rows(lapply(sob, `[[`, "indices")) %>%
   select(scenario, output, parameter, label, is_animal, S, S_lo, S_hi,
          ST, ST_lo, ST_hi, n_used, variance)
 summ      <- bind_rows(lapply(sob, `[[`, "summary"))
-pawn      <- bind_rows(lapply(sob, `[[`, "pawn")) %>%
-  select(scenario, output, parameter, label, is_animal, pawn_median, pawn_max, ks_crit)
 
 write_csv(indices,   file.path(res_dir, "sobol_indices.csv"))
 write_csv(summ,      file.path(res_dir, "sobol_summary.csv"))
-write_csv(pawn,      file.path(res_dir, "sobol_pawn.csv"))
 # intercept / slope ranges fitted by Scripts/1 vs the sampled ranges
 write_csv(bind_rows(lapply(sob, `[[`, "range_check")),
           file.path(res_dir, "sobol_fitted_range_check.csv"))
@@ -158,7 +152,7 @@ if (nrow(odd))
   cat("\nSobol' point estimates outside [0, 1] for:",
       paste(paste0(odd$scenario, " (", odd$output, ")"), collapse = ", "),
       "\n  -> Monte Carlo noise or a heavy-tailed output (see kurtosis). Raise sobol_N,",
-      "prefer the 'pct' / 'rank' outputs and compare with PAWN.\n")
+      "and prefer the 'pct' / 'rank' outputs.\n")
 fails <- summ %>% filter(output == sobol_primary, n_rows_used < 0.9 * sobol_N)
 if (nrow(fails))
   warning("More than 10% of the Sobol' rows had an unconverged run for: ",
@@ -172,8 +166,6 @@ ggsave(file.path(fig_dir, "sobol_indices.png"), plot_sobol_indices(indices, summ
 for (other in setdiff(c("pct", "rank", "abs"), sobol_primary))
   ggsave(file.path(fig_dir, paste0("sobol_indices_", other, ".png")),
          plot_sobol_indices(indices, summ, other), width = 13, height = 9, dpi = 150, bg = "white")
-ggsave(file.path(fig_dir, "sobol_pawn.png"), plot_pawn(pawn, output_use = sobol_primary),
-       width = 13, height = 9, dpi = 150, bg = "white")
 ggsave(file.path(fig_dir, "sobol_realism.png"),
        plot_sobol_realism(bind_rows(lapply(sob, `[[`, "samples")), summ, sobol_primary),
        width = 10, height = 7, dpi = 150, bg = "white")

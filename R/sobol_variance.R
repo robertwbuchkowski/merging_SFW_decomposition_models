@@ -28,11 +28,6 @@
 # indices assume independent inputs; conditioning on a realistic baseline
 # would make them dependent). It is reported separately: which samples have
 # a realistic baseline and how the effect differs among them (option A).
-# PAWN (Pianosi & Wagener 2015, Environ. Model. Softw. 67: 1-11), a
-# distribution-based index that does not rely on the variance (robust to the
-# heavy tails caused by regime shifts), is computed from the same A and B
-# runs for every parameter, as a cross-check.
-#
 # Settings are read from the script (listed per function under 'Needs').
 
 #------------------------------------------------------------------------#
@@ -166,41 +161,13 @@ sobol_indices <- function(yA, yB, yAB, B_boot = 1000, conf = 0.95, seed = NULL) 
 }
 
 #------------------------------------------------------------------------#
-# pawn_indices() ----
-#------------------------------------------------------------------------#
-# Used in: called by run_sobol_scenario()
-# PAWN, given-data version (Pianosi & Wagener 2018, Environ. Model. Softw.
-# 108: 197-207): for each parameter, the output sample is split into n_cond
-# equal-count classes of that parameter, and the Kolmogorov-Smirnov distance
-# between each conditional and the unconditional output distribution is
-# summarised by its median (and max). Values above ks_crit (two-sample KS
-# critical value, alpha = 0.05) indicate an influence beyond sampling noise.
-#   X  runs x parameters (all parameters); y  output (NA rows dropped)
-pawn_indices <- function(X, y, n_cond = 10) {
-  ok <- is.finite(y); X <- X[ok, , drop = FALSE]; y <- y[ok]
-  n  <- length(y)
-  Fy <- stats::ecdf(y); grid <- sort(unique(y))
-  rows <- lapply(colnames(X), function(p) {
-    br  <- unique(stats::quantile(X[, p], probs = seq(0, 1, length.out = n_cond + 1)))
-    cls <- cut(X[, p], br, include.lowest = TRUE)
-    ks  <- vapply(split(y, cls), function(yc)
-      if (length(yc) < 5) NA_real_ else max(abs(stats::ecdf(yc)(grid) - Fy(grid))), numeric(1))
-    m <- n / n_cond
-    data.frame(parameter = p, pawn_median = stats::median(ks, na.rm = TRUE),
-               pawn_max = max(ks, na.rm = TRUE),
-               ks_crit = 1.36 * sqrt((n + m) / (n * m)), stringsAsFactors = FALSE)
-  })
-  do.call(rbind, rows)
-}
-
-#------------------------------------------------------------------------#
 # run_sobol_scenario() ----
 #------------------------------------------------------------------------#
 # Used in: Scripts/6_sobol_variance_partition.R (section: Sobol' analysis)
-# Needs (set in Scripts/6): sobol_N, sobol_seed, sobol_boot_B, pawn_n_cond, cl;
+# Needs (set in Scripts/6): sobol_N, sobol_seed, sobol_boot_B, cl;
 #   (R/sensitivity_settings.R)
 #   up_filter_pools, up_pool_floor, ... (realism filter)
-# Sobol' design, model runs, indices, PAWN and the realism report
+# Sobol' design, model runs, indices and the realism report
 # for one scenario. Returns a list of tables.
 run_sobol_scenario <- function(scenario, si = 1) {
   base_pair  <- make_base_pair(scenario)
@@ -212,7 +179,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
   for (p in ps$pnames) {
     d0 <- parms_here[[p]]
     if (!is.finite(d0) || (d0 == 0 && !p %in% names(uniform_params))) next
-    ds <- up_distribution(scenario, p, d0)
+    ds <- up_distribution(scenario, p, d0, parms_here)
     if (is.finite(ds$lo) && is.finite(ds$hi) && ds$hi > ds$lo) dists[[p]] <- ds
   }
   pn <- names(dists)
@@ -246,8 +213,8 @@ run_sobol_scenario <- function(scenario, si = 1) {
   Y  <- cbind(Y, effect_rank = rank(Y[, "effect_pct"], na.last = "keep"))
   out_col <- c(pct = "effect_pct", rank = "effect_rank", abs = "effect")
 
-  # Sobol' indices and PAWN for each output (same runs)
-  si_tab <- pawn <- NULL
+  # Sobol' indices for each output (same runs)
+  si_tab <- NULL
   for (o in names(out_col)) {
     y  <- Y[, out_col[[o]]]
     yA <- y[seq_len(N)]; yB <- y[N + seq_len(N)]
@@ -256,16 +223,10 @@ run_sobol_scenario <- function(scenario, si = 1) {
     if (is.null(st)) stop("Sobol' [", scenario, "]: fewer than 10 complete rows")
     st$output <- o
     si_tab <- rbind(si_tab, st)
-    pw <- pawn_indices(rbind(des$A, des$B), c(yA, yB), n_cond = pawn_n_cond)
-    pw$output <- o
-    pawn <- rbind(pawn, pw)
   }
   si_tab$scenario  <- scenario
   si_tab$is_animal <- si_tab$factor %in% ps$animal
   si_tab$label     <- pretty_param(si_tab$factor, scenario)
-  pawn$scenario    <- scenario
-  pawn$is_animal   <- pawn$parameter %in% ps$animal
-  pawn$label       <- pretty_param(pawn$parameter, scenario)
 
   # realism filter, reported separately (option A): A and B rows
   YAB <- Y[seq_len(2 * N), , drop = FALSE]
@@ -307,7 +268,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
   samples$realistic <- NA
   samples$realistic[seq_len(2 * N)] <- realistic
 
-  list(indices = si_tab, pawn = pawn, summary = summ,
+  list(indices = si_tab, summary = summ,
        samples = samples, design = des, targets = tg, range_check = range_check)
 }
 
@@ -359,34 +320,6 @@ plot_sobol_indices <- function(ind, summ, output_use = "pct", n_top = 10) {
     theme(legend.position = "bottom", panel.grid.minor = element_blank(),
           strip.text = element_text(face = "bold")) +
     guides(fill = guide_legend(nrow = 2))
-}
-
-#------------------------------------------------------------------------#
-# plot_pawn() ----
-#------------------------------------------------------------------------#
-# Used in: Scripts/6_sobol_variance_partition.R (section: Figures)
-# PAWN (median KS) for every parameter, animal parameters highlighted; the
-# dashed line is the KS critical value (influence beyond sampling noise).
-plot_pawn <- function(pw, n_top = 20, output_use = "pct") {
-  d <- pw %>% filter(output == output_use) %>% group_by(scenario) %>% slice_max(pawn_median, n = n_top, with_ties = FALSE) %>%
-    ungroup() %>% mutate(key = paste(label, scenario, sep = "___"))
-  d$key <- factor(d$key, levels = unique(d$key[order(d$scenario, d$pawn_median)]))
-  crit <- d %>% distinct(scenario, ks_crit)
-  ggplot(d, aes(pawn_median, key, colour = is_animal)) +
-    geom_vline(data = crit, aes(xintercept = ks_crit), linetype = "dashed", colour = "grey50") +
-    geom_segment(aes(x = 0, xend = pawn_median, yend = key), linewidth = 0.6) +
-    geom_point(size = 2) +
-    facet_wrap(vars(scenario = order_scenarios(scenario)), scales = "free_y", labeller = scenario_labeller) +
-    scale_y_discrete(labels = function(x) sub("___.*$", "", x)) +
-    scale_colour_manual(values = c(`TRUE` = "#d94801", `FALSE` = "#2171b5"),
-                        labels = c(`TRUE` = "Animal parameter", `FALSE` = "Soil/plant parameter"),
-                        name = NULL) +
-    labs(x = "PAWN index (median KS distance)", y = NULL,
-         title = "Distribution-based sensitivity (PAWN), all parameters",
-         subtitle = paste0("Top ", n_top, " per scenario; dashed = KS critical value (alpha = 0.05)")) +
-    theme_minimal(base_size = 9) +
-    theme(legend.position = "bottom", panel.grid.minor = element_blank(),
-          strip.text = element_text(face = "bold"))
 }
 
 #------------------------------------------------------------------------#

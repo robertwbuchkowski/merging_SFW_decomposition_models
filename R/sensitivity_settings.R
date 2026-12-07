@@ -42,6 +42,15 @@ param_bound_table <- list(
 # change sign.
 positive_floor_frac <- 0.01
 sign_free_params    <- c("MAT")
+# Non-trophic slopes with a reference biomass above 0 (nontrophic_ref_frac):
+# the soil WITHOUT the animal runs at k x (1 - slope x ref), with ref =
+# nontrophic_ref_frac x the animal's reference biomass. A positive slope above
+# (1 - nontrophic_slope_margin) / ref would push that multiplier to the
+# model's 0.001 floor (no fragmentation / aggregate breakdown at all without
+# the animal), so it is capped there ("upper:no-animal floor").
+nontrophic_slope_ref <- c(k_b_slope_pint = "ref_biomass_Earthworm",
+                          slope_pint_det_k_frag_litter = "ref_biomass_Detritivore")
+nontrophic_slope_margin <- 0.05   # cap where the no-animal multiplier is 0.05
 
 #------------------------------------------------------------------------#
 # GENERAL model parameters to include ----
@@ -58,17 +67,18 @@ sweep_params <- c("k_frag_litter", "k_frag_CWD", "k_l", "k_b", "k_pa", "k_ma",
 # scenarios) instead of the SD rule, as list(name = c(lo, hi)). None at present.
 uniform_params <- list()
 
-# INTERCEPT AND SLOPE OF THE NON-TROPHIC EFFECTS. Whether the default
-# k_b / k_frag_litter is the rate without the animal or with it is unknown;
-# Scripts/1_fit_all_animals.R therefore also refits the effect for reference biomasses of 0-100% of the equilibrium biomass and
-# writes the resulting range of the intercept (k_b, k_frag_litter) and slope
+# INTERCEPT AND SLOPE OF THE NON-TROPHIC EFFECTS. The default k_b /
+# k_frag_litter is the rate with the animal at nontrophic_ref_frac x its
+# equilibrium biomass; which biomass it really belongs to is unknown, so
+# Scripts/1_fit_all_animals.R also refits the effect for reference biomasses
+# of 0-100% of the equilibrium biomass and writes the resulting range of the intercept (k_b, k_frag_litter) and slope
 # (k_b_slope_pint, slope_pint_det_k_frag_litter) per scenario. When that file
 # exists, these parameters are still drawn from the usual SD rule (reported SD,
 # else CV = cv_default), but the analysed range (+/- 2 SD) is CHECKED against
 # the fitted range: if it does not cover it, the SD is increased until it does
 # (up_distribution() / param_sd_info()), so the analyses are not too certain.
-# The model itself
-# always uses a reference of 0 (nontrophic_ref_frac = 0 in config/millennial_parameters.csv).
+# The model itself always uses one reference fraction (nontrophic_ref_frac in
+# config/millennial_parameters.csv); the ranges are written in that form.
 effect_range_file <- "Results/fitted_intercept_slope_ranges.csv"
 effect_ranges <- if (file.exists(effect_range_file))
   utils::read.csv(effect_range_file, stringsAsFactors = FALSE) else NULL

@@ -25,7 +25,7 @@ d_detritivores,0.00567,Detritivory parameters,
 a_detritivores,0.5,Detritivory parameters,
 p_detritivores,0.35,Detritivory parameters,
 c_detritivores,0.0000216,Detritivory parameters,
-slope_pint_det_k_frag_litter,27.42039,Detritivory parameters,
+slope_pint_det_k_frag_litter,1,Detritivory parameters,"starting value only: fitted per scenario in Scripts/1 (a large start would put the soil without the animal at the 0.001 floor when nontrophic_ref_frac > 0)"
 d_earthworm,0.01764422,Earthworm parameters,0.0084692232/0.48
 a_earthworm,0.5,Earthworm parameters,
 a_earthworm_soil,0.09,Earthworm parameters,
@@ -75,4 +75,4 @@ T_ref,15,Microbial processes,
 k_l,0.0015,Leaching,
 p_a,0.33,Input partitioning,
 p_b,0.50,Input partitioning,
-nontrophic_ref_frac,0.5,Non-trophic effects of animals: reference biomass,k_b and k_frag_litter apply at this fraction x the animal biomass in Data/state_variables_value.csv (0 = soil without the animal; 1 = animal at that biomass). Earthworms and detritivores only. Keep at 0: only the intercept/slope-range refits in Scripts/1_fit_all_animals.R change it (ranges used by Scripts/4 and 6)
+nontrophic_ref_frac,0.5,Non-trophic effects of animals: reference biomass,"k_b and k_frag_litter are the rates with the animal at this fraction x its biomass in Data/state_variables_value.csv (0 = soil without the animal; 1 = animal at that biomass); default 0.5. Earthworms and detritivores only. Scripts/1_fit_all_animals.R refits the effects at 0-100% and writes the intercept/slope ranges in this form (used by Scripts/4 and 6)"

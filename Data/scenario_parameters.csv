@@ -1,61 +1,59 @@
 Parameter,Scenario,Units,Category,Value,SD,Min,Max,Reference,Notes
 a_earthworm,Earthworm,Proportion,Animal,0.53,0.06,,,Daniel 1991,
-a_earthworm_soil,Earthworm,Proportion,Animal,0.09,0.06,,,George Brown,
-BD,Earthworm,kg soil m-3,Environment,700,320,390,1160,"CLI: 13547 empirical data; Soils map says 1850, but probably to depth.",
+a_earthworm_soil,Earthworm,Proportion,Animal,0.09,0.06,,,Petersen and Luxton 1982,
+BD,Earthworm,kg soil m-3,Environment,700,320,390,1160,Fahmy et al. 2010: Soils of New Brunswick: Salisbury,
 c_earthworm_litter,Earthworm,m2 (g C)-1 day-1,Animal,0.036,0.015,,,Hoeffner et al. 2018 in SBB taken from Fig 2 and converted to worm carbon based on 50% carbon content; similar to Buchkowski et al. 2024 which is: 0.0552 = 0.00207/0.0375,
 c_earthworm_soil,Earthworm,m2 (g C)-1 day-1,Animal,5.64564564565e-05,3.6036036036e-05,,,Scheu et al. 1987,
 d_earthworm,Earthworm,m2 (g C)-1 day-1,Animal,0.00017096,9.33e-05,,,"Lakhani & Satchell, 1970; Michon, 1954; Mulder et al., 2007; Murchie, 1960; Nowak, 1975; Phillipson & Bolton, 1977",
-k_b_slope_pint,Earthworm,Proportion,Effect,-0.05504031,,,,Fitted using the fitting function to achieve 56% increase in aggregate carbon indicated by Ross et al. 2024,Help needed: Need to explore this more to get a better number
-MAT,Earthworm,Degrees C,Environment,6,,3,9,Notes: CLI: 13547,Help needed: Need to refine
-MAtheta,Earthworm,m3 m-3,Environment,0.33,0.07,,,Giovanni for NB,
-NPP_herb,Earthworm,g C m-2 year-1,Productivity,13.44,9.98434775035,3.8,17.92,"(MacLean & Wein, 1977); Based on proportion of stock that is understory: Table 4","Value in workbook: =D12*0.03; SD in workbook: =STDEV(Table1[[#This Row],[Min]:[Max]]); Min in workbook: =F12*0.01; Max in workbook: =G12*0.04"
-NPP_tree,Earthworm,g C m-2 year-1,Productivity,448,48.0832611207,380,448,"(Lavigne et al., 2005)","Value in workbook: =336/0.75; SD in workbook: =STDEV(Table1[[#This Row],[Min]:[Max]]); Min in workbook: =285/0.75; Max in workbook: =336/0.75"
-p_earthworm,Earthworm,Proportion,Animal,0.22,0.0703,,,Petersen + Luxton 1982,
-pct_claysilt,Earthworm,Percent,Environment,73,,71,78,Soils of New Brunswick: Salisbury,
-pH,Earthworm,,Environment,7.7,,7.5,8,Soils of New Brunswick: Salisbury,
-prop_feaces_earthworm_LMWC,Earthworm,Proportion,Animal,0,,,,,Help needed: Do we need to explore this more?
-T_amp,Earthworm,Degrees C,Environment,26,,,,,
-theta_amp,Earthworm,m3 m-3,Environment,0.15,,,,,
-a_detritivores,Isopod,Proportion,Animal,0.5,,,,,Help needed: Need to refine
-BD,Isopod,kg soil m-3,Environment,1300,,750,1750,Range from Soil grids. Need to refine,Help needed: Need to refine
-c_detritivores,Isopod,m2 (g C)-1 day-1,Animal,5e-5,,,,,Help needed: Need to refine
-d_detritivores,Isopod,m2 (g C)-1 day-1,Animal,0.00359308331462,,,,Warburg et al. 1984 2.5 year lifespan,Help needed: Need to refine; Value in workbook: =1/(2.5*365*state_variables_value!D3)
-MAT,Isopod,Degrees C,Environment,8.83,,3,9,Data from Buchkowski et al. 2018,Help needed: Need to refine
-MAtheta,Isopod,m3 m-3,Environment,0.33,0.07,,,Buchkowski et al. 2023 Functional Ecology,Help needed: Need to refine
-NPP_herb,Isopod,g C m-2 year-1,Productivity,177,52,,,"Buchkowski et al. 2019 J of Ecol. Sum of ANPP, assuming a_root_allocation is 1/2 and carbon is 50% , so those cancel each other out.",Help needed: Need to refine
-NPP_tree,Isopod,g C m-2 year-1,,,,,,,
-p_detritivores,Isopod,Proportion,Animal,0.35,,,,,Help needed: Need to refine
-pct_claysilt,Isopod,Percent,Environment,45,,30,60,Schmitz et al. 2017 Ecology,Help needed: Need to refine
-pH,Isopod,,Environment,6,,3,6,Soil Grids for CT and RI,Help needed: Need to refine
-slope_pint_det_k_frag_litter,Isopod,Proportion,Effect,0.4236007,,,,"Fitted to achieve a 33% reduction in litter carbon indicated by de Smelt et al., 2018",Help needed: Need to refine
-T_amp,Isopod,Degrees C,Environment,25.65,,,,Buchkowski et al. 2023 Functional Ecology,Help needed: Need to refine
-theta_amp,Isopod,m3 m-3,Environment,0.15,,,,,Help needed: Need to refine
+k_b_slope_pint,Earthworm,Proportion,Effect,-0.05504031,,,,Fitted using the fitting function to achieve 56% increase in aggregate carbon indicated by Ross et al. 2024,
+MAT,Earthworm,Degrees C,Environment,6,,3,9,McKenney et al. 2011,
+MAtheta,Earthworm,m3 m-3,Environment,0.33,0.07,,,Thornton et al. 2022,
+NPP_herb,Earthworm,g C m-2 year-1,Productivity,13.44,9.98434775035,3.8,17.92,"MacLean & Wein, 1977; Based on proportion of stock that is understory: Table 4","Value in workbook: =D12*0.03; SD in workbook: =STDEV(Table1[[#This Row],[Min]:[Max]]); Min in workbook: =F12*0.01; Max in workbook: =G12*0.04"
+NPP_tree,Earthworm,g C m-2 year-1,Productivity,448,48.0832611207,380,448,"Lavigne et al., 2005","Value in workbook: =336/0.75; SD in workbook: =STDEV(Table1[[#This Row],[Min]:[Max]]); Min in workbook: =285/0.75; Max in workbook: =336/0.75"
+p_earthworm,Earthworm,Proportion,Animal,0.22,0.0703,,,Petersen and Luxton 1982,
+pct_claysilt,Earthworm,Percent,Environment,73,,71,78,Fahmy et al. 2010: Soils of New Brunswick: Salisbury,
+pH,Earthworm,,Environment,7.7,,7.5,8,Fahmy et al. 2010: Soils of New Brunswick: Salisbury,
+prop_feaces_earthworm_LMWC,Earthworm,Proportion,Animal,0,,,,Unknown: set to zero.,
+T_amp,Earthworm,Degrees C,Environment,26,,,,McKenney et al. 2011,
+theta_amp,Earthworm,m3 m-3,Environment,0.15,,,,Thornton et al. 2022,
+a_detritivores,Isopod,Proportion,Animal,0.5,,,,"Buchkowski et al., 2026",
+BD,Isopod,kg soil m-3,Environment,1300,,750,1750,Poggio et al. 2021,
+c_detritivores,Isopod,m2 (g C)-1 day-1,Animal,5e-5,,,,Buchkowski et al. unpublished data,
+d_detritivores,Isopod,m2 (g C)-1 day-1,Animal,0.00359308331462,,,,Warburg et al. 1984 2.5 year lifespan,Value in workbook: =1/(2.5*365*state_variables_value!D3)
+MAT,Isopod,Degrees C,Environment,8.83,,3,9,"Buchkowski and Schmitz, 2022",
+MAtheta,Isopod,m3 m-3,Environment,0.23,0.05,,,"Buchkowski and Schmitz, 2022",
+NPP_herb,Isopod,g C m-2 year-1,Productivity,177,52,,,"Buchkowski et al. 2019: Measured ANPP, assuming a_root_allocation is 1/2 and carbon is 50% of dry biomass.",
+p_detritivores,Isopod,Proportion,Animal,0.35,,,,"Buchkowski et al., 2026",
+pct_claysilt,Isopod,Percent,Environment,45,,30,60,Schmitz et al. 2017,
+pH,Isopod,,Environment,6,,3,6,Poggio et al. 2021,
+slope_pint_det_k_frag_litter,Isopod,Proportion,Effect,0.4236007,,,,Fitted to achieve an 8% reduction in litter carbon indicated by Buchkowski et al. 2019,
+T_amp,Isopod,Degrees C,Environment,25.65,,,,"Buchkowski and Schmitz, 2022",
+theta_amp,Isopod,m3 m-3,Environment,0.15,,,,"Buchkowski and Schmitz, 2022",
 a_detritivores,Microarthropod,Proportion,Animal,0.509302,0.02939,,,Summarized in Barreto and Lindo (2018); average of values provided for all mesofauna taxa,
 BD,Microarthropod,kg soil m-3,Environment,880,70,810,960,Yeakley et al. 1998,
-c_detritivores,Microarthropod,m2 (g C)-1 day-1,Animal,2.16e-4,,,,Adapted from calculatation conduct on empirical data provided by Seastedt et al. 1983 and Seastedt 1984,
+c_detritivores,Microarthropod,m2 (g C)-1 day-1,Animal,2.16e-4,,,,Adapted from calculations conducted on empirical data provided by Seastedt et al. 1983 and Seastedt 1984,
 d_detritivores,Microarthropod,m2 (g C)-1 day-1,Animal,0.058,0.0034,,,Summarized in Barreto and Lindo (2018); average of values provided for all mesofauna taxa,Value in workbook: =0.0058/state_variables_value!D4
-MAT,Microarthropod,Degrees C,Environment,12,2.4,,,"climate-data.org (Murphy, NC)",
-MAtheta,Microarthropod,m3 m-3,Environment,0.2,0.04,,,Estimation based on ECONet measures available on https://econet.climate.ncsu.edu/soil_moisture (Franklin station),
+MAT,Microarthropod,Degrees C,Environment,9.27,0.56,,,North Carolina State 2026: WINE Station 2017-2026,
+MAtheta,Microarthropod,m3 m-3,Environment,0.211,0.033,,,North Carolina State 2026: WINE Station 2017-2026,
 NPP_herb,Microarthropod,g C m-2 year-1,Productivity,212,157,77,290,Oishi et al. 2018,
 NPP_tree,Microarthropod,g C m-2 year-1,Productivity,1428,114,1335,1481,Oishi et al. 2018,
 p_detritivores,Microarthropod,Proportion,Animal,0.35,0.07,,,Summarized in Barreto and Lindo (2018); average of values provided for all mesofauna taxa,
-pct_claysilt,Microarthropod,Percent,Environment,45,5,,,http://websoilsurvey.sc.egov.usda.gov,
+pct_claysilt,Microarthropod,Percent,Environment,45,5,,,Soil Survey Staff. Web soil survey,
 pH,Microarthropod,,Environment,6,0.06,,,Griffith et al. 2009,
-slope_pint_det_k_frag_litter,Microarthropod,Proportion,Effect,10.2047,0.012,,,"Calculated based on emperical data provided by Seastedt et al. 1983, but then changed from 0.0601 to 10.2047 to match the actual change in litter stock estimated from that paper.",
-T_amp,Microarthropod,Degrees C,Environment,20,4,,,"climate-data.org (Murphy, NC)",
-theta_amp,Microarthropod,m3 m-3,Environment,0.1,0.02,,,Estimation based on ECONet measures available on https://econet.climate.ncsu.edu/soil_moisture (Franklin station),
-a_rootherb,RootHerbivore,Proportion,Animal,0.5,,,,Barreto et al. 2024; these are percentages reported in suppl.,Help needed: Provide SD or min-max
-BD,RootHerbivore,kg soil m-3,Environment,1410,2820,1370,1450,"Haveren et al, 1983; https://doi.org/10.2307/3898346",Help needed: Reference and SD
-c_rootherb,RootHerbivore,m2 (g C)-1 day-1,Animal,0.001384623481,0.0005440243201,0.0007104040253,0.001936006955,Calculated using the carbon biomass of nematodes (avg. 1.82*10-6 gC/m2) and root carbon (avg. 95.28 gC/m2) from Franco 2020 and the parameters below; calculated F then c,Help needed: Reference and SD
-d_rootherb,RootHerbivore,Proportion,Animal,0.181818181818,0.0363636363636,,,Chitambar et al. 2018,Help needed: SD or min/max; Value in workbook: =0.0181818181818182/state_variables_value!D5
-k_exudate_intercept,RootHerbivore,day-1,Effect,2.74e-05,5.48e-05,,,Yoo et al. in prep,Help needed: Provide SD or min-max
-k_exudate_slope,RootHerbivore,m2 (g C)-1 day-1,Effect,1.3e-05,2.6e-05,,,Yoo et al. in prep,Help needed: Provide SD or min-max
-MAT,RootHerbivore,Degrees C,Environment,12.95466,0.805625,,,"Nippert, J. 2023. APT02 Monthly temperature and precipitation records from Manhattan, KS ver 10. Environmental Data Initiative. https://doi.org/10.6073/pasta/d81b100b0737880b7950ec0d93625da9",
-MAtheta,RootHerbivore,m3 m-3,Environment,0.17,,0.15,0.2,unchanged from defaults; suggested min and max are from nelson et al 2004 (https://doi.org/10.1023/B:PLSO.0000020957.83641.62),Help needed: Reference and SD
-NPP_herb,RootHerbivore,g C m-2 year-1,Productivity,433.83,210.79,124.2,905.48,"Franco et al., 2020",Help needed: Reference and SD
-NPP_tree,RootHerbivore,g C m-2 year-1,Productivity,0,0,,,None - trees are excluded completely from this model,Help needed: Reference and SD
-p_rootherb,RootHerbivore,,Animal,0.37,,,,Barreto et al. 2024; these are percentages reported in suppl.,Help needed: Provide SD or min-max
-pct_claysilt,RootHerbivore,Percent,Environment,70,,70,100,Konza Prarie LTER: https://kpbs.konza.k-state.edu states silty clay loam; min max based on USDA soil texture (https://soilseries.sc.egov.usda.gov/OSD_Docs/K/KONZA.html),Help needed: Reference and SD
-pH,RootHerbivore,,Environment,7,,5,9,described as moderately alkanine to moderately acidic - https://soilseries.sc.egov.usda.gov/OSD_Docs/K/KONZA.html,Help needed: Reference and SD
-T_amp,RootHerbivore,Degrees C,Environment,6.72125,0.636429,,,"Nippert, J. 2023. APT02 Monthly temperature and precipitation records from Manhattan, KS ver 10. Environmental Data Initiative. https://doi.org/10.6073/pasta/d81b100b0737880b7950ec0d93625da9",
-theta_amp,RootHerbivore,m3 m-3,Environment,0.15,0.3,0.05,0.2,"unchanged from defaults; suggested min and max are from morgan et al, 2016 (https://doi.org/10.1016/j.rama.2016.05.002)",Help needed: Reference and SD
+slope_pint_det_k_frag_litter,Microarthropod,Proportion,Effect,10.2047,0.012,,,"Calculated based on empirical data provided by Seastedt et al. 1983, but then changed from 0.0601 to 10.2047 to match the actual change in litter stock estimated from that paper.",
+T_amp,Microarthropod,Degrees C,Environment,18.77,2.27,,,North Carolina State 2026: WINE Station 2017-2026,
+theta_amp,Microarthropod,m3 m-3,Environment,0.082,0.029,,,North Carolina State 2026: WINE Station 2017-2026,
+a_rootherb,RootHerbivore,Proportion,Animal,0.5,,,,Barreto et al. 2024,
+BD,RootHerbivore,kg soil m-3,Environment,1410,2820,1370,1450,Haveren et al. 1983,
+c_rootherb,RootHerbivore,m2 (g C)-1 day-1,Animal,0.001384623481,0.0005440243201,0.0007104040253,0.001936006955,Franco et al. 2020,
+d_rootherb,RootHerbivore,Proportion,Animal,0.181818181818,0.0363636363636,,,Chitambar et al. 2018,Value in workbook: =0.0181818181818182/state_variables_value!D5
+k_exudate_intercept,RootHerbivore,day-1,Effect,2.74e-05,5.48e-05,,,Yoo et al. 2026,
+k_exudate_slope,RootHerbivore,m2 (g C)-1 day-1,Effect,1.3e-05,2.6e-05,,,Yoo et al. 2026,
+MAT,RootHerbivore,Degrees C,Environment,12.95466,0.805625,,,Nippert et al. 2023,
+MAtheta,RootHerbivore,m3 m-3,Environment,0.17,,0.15,0.2,Nelson et al. 2004,
+NPP_herb,RootHerbivore,g C m-2 year-1,Productivity,433.83,210.79,124.2,905.48,"Franco et al., 2020",
+p_rootherb,RootHerbivore,,Animal,0.37,,,,Barreto et al. 2024,
+pct_claysilt,RootHerbivore,Percent,Environment,70,,70,100,Soil Survey Staff. Web soil survey; https://kpbs.konza.k-state.edu/,
+pH,RootHerbivore,,Environment,7,,5,9,Soil Survey Staff. Web soil survey; https://kpbs.konza.k-state.edu/,
+T_amp,RootHerbivore,Degrees C,Environment,6.72125,0.636429,,,Nippert et al. 2023,
+theta_amp,RootHerbivore,m3 m-3,Environment,0.15,0.3,0.05,0.2,Morgan et al. 2016,

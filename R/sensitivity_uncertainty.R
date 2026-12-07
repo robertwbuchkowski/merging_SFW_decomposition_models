@@ -35,7 +35,7 @@ q_trunc_norm <- function(u, mean, sd, lo, hi) {
 # lie inside the analysed range; if it does not, the SD is increased until
 # +/- 2 SD covers it (sd_source "...+widened"; see param_sd_info()).
 # Any parameter in uniform_params is drawn uniformly instead.
-up_distribution <- function(scenario, p, d0) {
+up_distribution <- function(scenario, p, d0, parms = NULL) {
   if (p %in% names(uniform_params)) {           # fixed range, uniform
     r <- uniform_params[[p]]
     return(list(dist = "uniform", lo = r[1], hi = r[2], centre = d0, spread = NA_real_,
@@ -47,7 +47,7 @@ up_distribution <- function(scenario, p, d0) {
                   drop = FALSE] else NULL
   cover <- if (!is.null(er) && nrow(er) && is.finite(er$lo[1]) && is.finite(er$hi[1]))
     c(er$lo[1], er$hi[1]) else NULL
-  s <- param_sd_info(scenario, p, d0, cover = cover)
+  s <- param_sd_info(scenario, p, d0, cover = cover, parms = parms)
   list(dist = "truncated normal", lo = s$lo, hi = s$hi, centre = s$centre,
        spread = s$sd, cv = s$cv, sd_source = s$source, bound_hit = s$bound_hit,
        sd_unwidened = s$sd_unwidened, fit_lo = s$fit_lo, fit_hi = s$fit_hi)
@@ -265,7 +265,7 @@ run_uncertainty_propagation_fn <- function() {
     for (p in ps$pnames) {
       d0 <- parms_here[[p]]
       if (!is.finite(d0) || (d0 == 0 && !p %in% names(uniform_params))) next
-      ds <- up_distribution(scenario, p, d0)
+      ds <- up_distribution(scenario, p, d0, parms_here)
       if (is.finite(ds$lo) && is.finite(ds$hi) && ds$hi > ds$lo) dists[[p]] <- ds
     }
     pn <- names(dists); k <- length(pn)
