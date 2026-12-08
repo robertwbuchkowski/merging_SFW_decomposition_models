@@ -54,7 +54,7 @@ run_step3 <- TRUE    # seasonal spin-up + animal invasion trajectories
 run_step4 <- TRUE    # uncertainty of the headline animal effect (Latin hypercube)
 run_step5 <- TRUE    # parameter identifiability with artificial data (FME)
 run_step6 <- TRUE    # Sobol' variance partition (all parameters)
-run_step7 <- FALSE   # multiple-stable-states test (diagnostic; off by default)
+run_step7 <- TRUE   # multiple-stable-states test (diagnostic; off by default)
 run_step8 <- TRUE    # manuscript parameter tables
 
 steps <- c(
