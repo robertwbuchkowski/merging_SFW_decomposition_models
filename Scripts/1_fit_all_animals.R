@@ -26,7 +26,10 @@
 # Outputs (Results/):
 #   fitted_animal_params.csv            fitted values, read by Scripts/2-8
 #   animal_fit_summary_long.csv         fitted values with defaults, targets
-#                                       and checks
+#                                       and checks, and the % change in the
+#                                       animal's non-trophic rate (e.g. k_b) at
+#                                       its equilibrium biomass relative to the
+#                                       same soil without the animal
 #   fitted_intercept_slope_refits.csv   one row per scenario x reference biomass
 #   fitted_intercept_slope_ranges.csv   default and range of each intercept and
 #                                       slope (read by Scripts/4 and 6)
@@ -73,6 +76,8 @@ for (scenario in names(scen)) {
     if (is.null(fit)) next
     pair$treatment <- fit
     f <- fit$fit
+    # % change in the non-trophic rate at the equilibrium biomass vs no animal
+    rc <- nontrophic_rate_change(fit$parms, a, f$achieved_biomass)
 
     # feeding-rate multiplier
     rows[[length(rows) + 1]] <- data.frame(
@@ -85,6 +90,7 @@ for (scenario in names(scen)) {
                   max(abs(f$target_biomass), 1e-8) < tol_biomass,
       solver_converged   = isTRUE(f$solver_converged),
       microbes_collapsed = if (is.null(f$microbes_collapsed)) "" else f$microbes_collapsed,
+      nontrophic_rate = rc$rate, rate_change_pct_at_eq = rc$pct,
       stringsAsFactors = FALSE)
 
     # non-trophic slope (when an effect was fitted)
@@ -100,6 +106,7 @@ for (scenario in names(scen)) {
                     abs(f$achieved_effect_pct - f$target_effect_pct) < 1,
         solver_converged   = isTRUE(f$solver_converged),
         microbes_collapsed = if (is.null(f$microbes_collapsed)) "" else f$microbes_collapsed,
+        nontrophic_rate = rc$rate, rate_change_pct_at_eq = rc$pct,
         stringsAsFactors = FALSE)
     }
   }

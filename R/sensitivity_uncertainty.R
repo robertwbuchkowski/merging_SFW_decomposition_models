@@ -119,13 +119,18 @@ baseline_values <- function(eb, pools) {
 #               (zero_nontrophic_effects()) - baseline: the TROPHIC effect
 #               (feeding, faeces, carcasses and their knock-on effects)
 #   nontrophic  NON-TROPHIC effect = total - trophic
+#   soilC_pct   total effect on soil C EXCLUDING roots (litter, CWD, POC, LMWC,
+#               aggregates, MAOC, microbes), as % of the no-animal value
+#   totalC_pct  change in ALL carbon (soil, roots and animal biomass), as % of
+#               the no-animal value
 headline_effects <- function(base_pair, pv, pools) {
   pair <- base_pair
   for (nm in names(pv)) {
     pair$treatment <- set_param(pair$treatment, nm, pv[[nm]])
     pair$baseline  <- set_param(pair$baseline,  nm, pv[[nm]])
   }
-  out <- c(total = NA_real_, nontrophic = NA_real_, trophic = NA_real_, converged = 0,
+  out <- c(total = NA_real_, nontrophic = NA_real_, trophic = NA_real_,
+           soilC_pct = NA_real_, totalC_pct = NA_real_, converged = 0,
            microbe_collapse = 0, kb_floor = 0, infeasible = 0, base_min_pool = NA_real_,
            setNames(rep(NA_real_, length(pools)), paste0("base_", pools)))
   if (nzchar(infeasible_soil(pair$baseline$parms))) { out[["infeasible"]] <- 1; return(out) }
@@ -146,7 +151,11 @@ headline_effects <- function(base_pair, pv, pools) {
     rg_d <- regime_flags(eb, td$ss_mean, pair$treatment$parms)
     tot <- sum(tr$ss_mean[soil]) - sum(eb[soil])
     dd  <- sum(td$ss_mean[soil]) - sum(eb[soil])
-    c(total = tot, nontrophic = tot - dd, trophic = dd,
+    soil_nr <- setdiff(soil, root_pools)
+    soil_pct <- 100 * (sum(tr$ss_mean[soil_nr]) - sum(eb[soil_nr])) / sum(eb[soil_nr])
+    all_pct  <- 100 * (sum(tr$ss_mean) - sum(eb)) / sum(eb)   # incl. roots and animals
+    c(total = tot, nontrophic = tot - dd, trophic = dd, soilC_pct = soil_pct,
+      totalC_pct = all_pct,
       converged = as.numeric(conv),
       microbe_collapse = as.numeric(grepl("microbe_collapse", paste(rg_t, rg_d))),
       kb_floor         = as.numeric(grepl("kb_floor", rg_t)),
@@ -231,6 +240,7 @@ run_uncertainty_propagation_fn <- function() {
   # trophic) over the samples in idx
   summ <- function(Y, default, scenario, idx, label) {
     tot <- Y[idx, "total"]; tm <- Y[idx, "nontrophic"]; dd <- Y[idx, "trophic"]
+    sp  <- Y[idx, "soilC_pct"]; ap <- Y[idx, "totalC_pct"]
     pct <- 100 * tm / tot; pct <- pct[is.finite(pct)]
     data.frame(
       scenario = scenario, subset = label, n = sum(idx),
@@ -246,7 +256,13 @@ run_uncertainty_propagation_fn <- function() {
       pct_nontrophic_q975 = q(pct, 0.975),
       trophic_default = default[["trophic"]],
       trophic_median = q(dd, 0.5), trophic_q025 = q(dd, 0.025),
-      trophic_q975 = q(dd, 0.975))
+      trophic_q975 = q(dd, 0.975),
+      soilC_pct_default = default[["soilC_pct"]],
+      soilC_pct_median = q(sp, 0.5), soilC_pct_q025 = q(sp, 0.025),
+      soilC_pct_q975 = q(sp, 0.975),
+      totalC_pct_default = default[["totalC_pct"]],
+      totalC_pct_median = q(ap, 0.5), totalC_pct_q025 = q(ap, 0.025),
+      totalC_pct_q975 = q(ap, 0.975))
   }
 
   for (si in seq_along(scenarios)) {
@@ -423,7 +439,9 @@ rarefy_size <- function(n_accepted, fixed = NULL, step = 500) {
 # non-trophic effect (g C m-2) at the default parameter values
 # and as "median (2.5% to 97.5% quantile)" over the rarefied draws of a
 # subset, the non-trophic effect as % of the total (default
-# parameters), and the numbers of draws kept and used. Values rounded to two
+# parameters), the total effect as % change in soil C excluding roots (default
+# and median (95% interval)), the same for all C including roots and animal
+# biomass, and the numbers of draws kept and used. Values rounded to two
 # significant figures, with a thousands separator (text, ready to paste).
 #   subset  "accepted"      main table (converged + baseline realism filter)
 #           "all converged" supplementary table (same subsetting as Sobol')
@@ -453,6 +471,12 @@ animal_effect_paper_table <- function(summary, subset = c("accepted", "all conve
     `Non-trophic default` = f2(d$nontrophic_default),
     `Non-trophic median (95% interval)` = ci(d$nontrophic_median, d$nontrophic_q025, d$nontrophic_q975),
     `Non-trophic (% of Total)` = f2(d$pct_nontrophic_default),
+    `Soil C excl. roots, % change default` = f2(d$soilC_pct_default),
+    `Soil C excl. roots, % change median (95% interval)` =
+      ci(d$soilC_pct_median, d$soilC_pct_q025, d$soilC_pct_q975),
+    `Total C incl. roots and animals, % change default` = f2(d$totalC_pct_default),
+    `Total C incl. roots and animals, % change median (95% interval)` =
+      ci(d$totalC_pct_median, d$totalC_pct_q025, d$totalC_pct_q975),
     check.names = FALSE, stringsAsFactors = FALSE)
   names(out)[2:3] <- c(paste("N", kept), paste("%", kept))
   out

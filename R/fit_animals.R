@@ -23,6 +23,33 @@ animal_feeding_param <- c(Earthworm   = "adj_earthworm",
                           Detritivore = "adj_detritivores",
                           RootHerb    = "adj_rootherb")
 
+#------------------------------------------------------------------------#
+# nontrophic_rate_change() ----
+#------------------------------------------------------------------------#
+# Used in: Scripts/1_fit_all_animals.R
+# The process rate each animal changes non-trophically, and its % change at
+# animal biomass D relative to the same soil without the animal (D = 0):
+#   Earthworm    aggregate breakdown   k_b x max(0.001, 1 + k_b_slope_pint x (D - ref))
+#   Detritivore  litter fragmentation  k_frag_litter x max(0.001, 1 + slope x (D - ref))
+#   RootHerb     herb root exudation   k_exudate_intercept + k_exudate_slope x D
+# with ref = nontrophic_ref_frac x ref_biomass_<animal> (as in the model).
+nontrophic_rate_change <- function(parms, animal, D) {
+  g <- function(nm) if (is.null(parms[[nm]])) 0 else parms[[nm]]
+  lin <- function(rate, slope, ref_nm) {
+    ref <- g("nontrophic_ref_frac") * g(ref_nm)
+    m0  <- max(0.001, 1 + g(slope) * (0 - ref))
+    mD  <- max(0.001, 1 + g(slope) * (D - ref))
+    list(rate = rate, pct = 100 * (mD / m0 - 1))
+  }
+  switch(animal,
+    Earthworm   = lin("k_b (aggregate breakdown)", "k_b_slope_pint", "ref_biomass_Earthworm"),
+    Detritivore = lin("k_frag_litter (litter fragmentation)", "slope_pint_det_k_frag_litter",
+                      "ref_biomass_Detritivore"),
+    RootHerb    = list(rate = "k_exudate (herb root exudation)",
+                       pct = 100 * g("k_exudate_slope") * D / g("k_exudate_intercept")),
+    list(rate = NA_character_, pct = NA_real_))
+}
+
 # scenario names compared ignoring case and punctuation
 .norm_scen <- function(x) tolower(gsub("[^[:alnum:]]+", "", trimws(as.character(x))))
 

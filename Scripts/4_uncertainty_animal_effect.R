@@ -40,7 +40,9 @@
 #
 # Outputs (Results/):
 #   animal_effect_table.csv                   manuscript table: total and
-#        non-trophic effects at default values and as median
+#        non-trophic effects (g C m-2) and the total effect as % change in
+#        soil C excluding roots and in all C (incl. roots and animal
+#        biomass), at default values and as median
 #        (95% interval) over the rarefied ACCEPTED samples, N and % accepted,
 #        two significant figures
 #   animal_effect_table_supplement.csv        the same over the rarefied ALL

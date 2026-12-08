@@ -135,6 +135,7 @@ param_labels <- c(
 # Model evaluation: pools, regime flags, solver horizon ----
 #------------------------------------------------------------------------#
 animal_pools <- c("Earthworm", "Detritivore", "RootHerb")
+root_pools   <- c("C_root_herb", "C_root_tree")   # left out of "soil C excluding roots"
 
 # Animal names per scenario, used in parameter labels (pretty_param()): the
 # generic word in param_labels (name) is replaced by the scenario's animal.
