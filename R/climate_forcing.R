@@ -1,18 +1,23 @@
-# Climate forcing function:
+#------------------------------------------------------------------------#
+# Climate forcing ----
+#------------------------------------------------------------------------#
+#   make_climate_forcing(parms)              seasonal forcing, a function of time (d)
+#   make_climate_forcing_equilibrium(parms)  constant annual-mean forcing, used
+#                                            for every equilibrium in the project
+# Both return, for a time, the soil temperature (Temp, deg C), soil moisture
+# (theta, m3 m-3) and three input-timing weights (per day; each integrates to
+# 1 over the year): roots (growing season), wood (uniform) and leaf litter
+# (autumn pulse plus a growing-season trickle).
 #
-# All quantities are SMOOTH, continuous functions of `time` (no day-of-year
-# table lookups), so there are no artificial daily "kinks" for the ODE solver's
-# adaptive step controller to trip over. Temp/theta are sinusoids; the three
-# input-timing weights are closed-form functions of time, each divided by a
-# precomputed annual normaliser so they integrate to 1 over the year.
+# The seasonal forcing is a smooth function of time (sinusoids and a wrapped
+# Gaussian litterfall pulse), so the ODE solver meets no daily steps.
 
 #------------------------------------------------------------------------#
-# .forcing_norms() ----
+# Shapes of the seasonal weights ----
 #------------------------------------------------------------------------#
-# .forcing_norms(): precompute (once per parameter set) the annual normalising
-# constants for the growing-season and leaf-litter weights, by integrating
-# their UNNORMALISED shapes over a fine within-year grid. Attaching these to
-# `parms` avoids recomputing them on every derivative evaluation.
+# .grow_shape() and .litter_shape() are the unnormalised growing-season and
+# litterfall shapes; forcing_norms() integrates them over the year once per
+# parameter set, so the weights can be normalised to 1 per year.
 .grow_shape <- function(doy, p) {
   Temp  <- p$MAT + p$T_amp * sin(2 * pi * (doy - 110) / 365)
   theta <- if (p$N_theta_peaks == 2) p$MAtheta + p$theta_amp * cos(4 * pi * (doy - 110) / 365)
@@ -21,10 +26,8 @@
   fth <- pmin(1, pmax(0, theta) / p$theta_opt)
   fT * fth                                     # unnormalised growing-season activity, smooth in doy
 }
-# wrapped Gaussian litterfall pulse (smooth, periodic), unnormalised.
-# Sum the Gaussian and its wrapped copies; works for scalar OR vector `doy`
-# (Reduce accumulates a numeric of the same length as `doy`, so there is no
-# sapply/rowSums shape ambiguity when doy has length 1).
+# wrapped Gaussian litterfall pulse (smooth and periodic), for scalar or
+# vector `doy`
 .litter_shape <- function(doy, p, K = 2) {
   ks <- (-K):K
   Reduce(`+`, lapply(ks, function(k)
@@ -41,7 +44,7 @@ forcing_norms <- function(parms) {
 climate_forcing_function <- function(time, parms) {
   p <- as.list(parms)
 
-  # Day-of-year as a CONTINUOUS value in [1, 366) (no floor -> no daily steps)
+  # day of year as a continuous value in [1, 366)
   doy <- (time %% 365) + 1
 
   Temp  <- p$MAT + p$T_amp * sin(2 * pi * (doy - 110) / 365)
@@ -57,8 +60,8 @@ climate_forcing_function <- function(time, parms) {
   #------------------------------------------------------------------------#
   # Allocation-specific input timing ----
   #------------------------------------------------------------------------#
-  # ALLOCATION-SPECIFIC INPUT TIMING, evaluated continuously at `doy`. Each
-  # weight is a rate per day that integrates to 1 over the year:
+  # Input timing: each weight is a rate per day that integrates to 1 over
+  # the year:
   #   root_input_weight   growing-season activity / (its annual integral)
   #   wood_input_weight   uniform, 1/365
   #   leaf_litter_weight  fall Gaussian pulse + small growing-season trickle,
@@ -95,9 +98,8 @@ make_climate_forcing <- function(parms) {
 #------------------------------------------------------------------------#
 # Equilibrium (constant) forcing ----
 #------------------------------------------------------------------------#
-# Equilibrium (constant) forcing: annual-mean climate, with uniform daily
-# weights so NPP_daily = NPP_annual / 365 and litterfall is spread evenly.
-# Used for stode()/runsteady() warm-starts.
+# Annual-mean climate with uniform daily weights (NPP_daily = NPP_annual /
+# 365, litterfall spread evenly). Used for all equilibria (runsteady).
 make_climate_forcing_equilibrium <- function(parms) {
   function(time) {
     forcing <- c(

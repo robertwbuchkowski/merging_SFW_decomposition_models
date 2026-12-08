@@ -73,8 +73,7 @@ fmt_value <- function(v, sd = NA, min = NA, max = NA, digits = 3) {
 # manuscript_parameter_tables(): returns a list of data frames (one per table)
 manuscript_parameter_tables <- function(dir = "Data",
                                         fitted_file = "Results/fitted_animal_params.csv",
-                                        ranges_file = "Results/fitted_intercept_slope_ranges.csv",
-                                        model = "millennial") {
+                                        ranges_file = "Results/fitted_intercept_slope_ranges.csv") {
   pr  <- read_scenario_csv(file.path(dir, "scenario_parameters.csv"))
   iv  <- read_scenario_csv(file.path(dir, "state_variables_value.csv"))
   inc <- read_scenario_csv(file.path(dir, "state_variable_include.csv"))
@@ -86,14 +85,14 @@ manuscript_parameter_tables <- function(dir = "Data",
 
   fitted <- if (!is.null(fitted_file) && file.exists(fitted_file)) {
     f <- utils::read.csv(fitted_file, stringsAsFactors = FALSE)
-    if (exists("rename_scenarios", mode = "function")) f$scenario <- rename_scenarios(f$scenario)
-    f[f$model == model, , drop = FALSE]
+    f$scenario <- rename_scenarios(f$scenario)
+    f
   } else NULL
 
   targets <- if (file.exists(file.path(dir, "effect_targets.csv"))) {
     tg <- utils::read.csv(file.path(dir, "effect_targets.csv"), stringsAsFactors = FALSE)
     tg$scenario <- rename_scenarios(tg$scenario)
-    tg[tg$model == model, , drop = FALSE]
+    tg
   } else NULL
   pool_words <- function(p) switch(p, A = "aggregate C", Litter = "litter C",
                                    P = "particulate organic C", M = "mineral-associated organic C",

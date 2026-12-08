@@ -1,5 +1,5 @@
 #------------------------------------------------------------------------#
-# Manuscript parameter tables ----
+# 8. Manuscript parameter tables ----
 #------------------------------------------------------------------------#
 # Clean tables of the scenario inputs with values and sources, to be copied
 # from Excel into Word:

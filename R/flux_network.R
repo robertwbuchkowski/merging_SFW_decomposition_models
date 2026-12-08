@@ -20,7 +20,7 @@
 #
 # Main functions
 #   millennial_fluxes(state, parms)       -> edge table for one state
-#   flux_network_scenario(model, scenario, scen, fitted)
+#   flux_network_scenario(scenario, scen, fitted)
 #                                         -> both equilibria + flux table
 #   plot_flux_network(net)                -> ggplot (one or more panels)
 #   save_flux_network(net, file)          -> PNG sized for the panels (+ .csv)
@@ -30,14 +30,12 @@
 #   plot_flux_network_deltas(nets) / save_flux_network_deltas(nets, file)
 #                                         -> change panels of several scenarios,
 #                                            one panel per scenario
-#   check_flux_layout()                   -> arrows passing under a box (should
-#                                            be empty after editing the layout)
 #
 # Example (from the project root, after Scripts/1_fit_all_animals.R):
 #   source("R/flux_network.R")             # plus the usual R/ helpers
 #   scen <- read_scenarios("Data")
 #   fit  <- load_fitted_params("Results/fitted_animal_params.csv")
-#   net  <- flux_network_scenario("millennial", "HerbivorousNematodes", scen, fit)
+#   net  <- flux_network_scenario("HerbivorousNematodes", scen, fit)
 #   save_flux_network(net, "Results/figures/flux_network_HerbivorousNematodes.png")
 #   plot_flux_network(net, panels = "delta")          # change only
 
@@ -98,7 +96,7 @@
 # Node layout and labels ----
 #------------------------------------------------------------------------#
 # Fixed positions chosen so that no arrow passes under a box it does not
-# start or end at (check_flux_layout() tests this). POC sits in the middle
+# start or end at. POC sits in the middle
 # because almost every pool exchanges C with it. Rows from top to bottom:
 # plant inputs (roots, litter, CWD); fauna, POC and LMWC; earthworms and
 # microbes; aggregates and MAOC.
@@ -206,19 +204,19 @@ millennial_fluxes <- function(state, parms, time = 0,
 # Scripts/2_animal_equilibrium_effect.R: baseline equilibrium, apply fitted feeding
 # rates, treatment equilibrium warm-started from the baseline), then the flux
 # table for both and their difference.
-# Returns list(edges, stocks, model, scenario) where
-#   edges : from, to, baseline, animal, delta   (g C m-2 yr-1)
-#   stocks: pool, baseline, animal, delta        (g C m-2)
+# Returns list(edges, stocks, scenario, balance) where
+#   edges  : from, to, baseline, animal, delta   (g C m-2 yr-1)
+#   stocks : pool, baseline, animal, delta        (g C m-2)
+#   balance: mass balance of both networks (flux_mass_balance())
 # `pair` can be supplied to skip the setup (a setup_scenario_pair() list,
 # with equilibria already in init_state_spin, or not).
-flux_network_scenario <- function(model, scenario, scen, fitted = NULL,
+flux_network_scenario <- function(scenario, scen, fitted = NULL,
                                   pair = NULL, verbose = FALSE) {
-  if (model != "millennial") stop("flux_network_scenario() supports the millennial model only")
-  if (is.null(pair)) pair <- setup_scenario_pair(model, scen, scenario)
+  if (is.null(pair)) pair <- setup_scenario_pair(scen, scenario)
   # fitted values go into both arms BEFORE the baseline equilibrium: with
   # nontrophic_ref_frac > 0 the no-animal soil depends on the fitted slopes
   if (!is.null(fitted))
-    pair <- apply_fitted_params(pair, fitted, model, scenario, verbose = verbose)
+    pair <- apply_fitted_params(pair, fitted, scenario, verbose = verbose)
   if (is.null(pair$baseline$init_state_spin))
     pair$baseline <- spinup_equilibrium(pair$baseline, verbose = verbose)
   if (is.null(pair$treatment$init_state_spin))
@@ -238,7 +236,7 @@ flux_network_scenario <- function(model, scenario, scen, fitted = NULL,
   stocks <- data.frame(pool = .POOLS_MILLENNIAL,
                        baseline = unname(fb$stocks), animal = unname(ft$stocks))
   stocks$delta <- stocks$animal - stocks$baseline
-  net <- list(edges = edges, stocks = stocks, model = model, scenario = scenario)
+  net <- list(edges = edges, stocks = stocks, scenario = scenario)
   # mass balance of both networks (see flux_mass_balance(); warns if off)
   net$balance <- flux_mass_balance(net, pair)
   net
@@ -301,29 +299,6 @@ flux_network_scenario <- function(model, scenario, scen, fitted = NULL,
     .edge_path(nodes$x[a[i]], nodes$y[a[i]], nodes$x[b[i]], nodes$y[b[i]],
                e$curv[i], hw, hh))
   e
-}
-
-#------------------------------------------------------------------------#
-# check_flux_layout() ----
-#------------------------------------------------------------------------#
-# Checks the fixed layout: lists every arrow that passes under a box other
-# than its own two ends (with `margin` of clearance). An empty result means
-# the layout is clean. Run after editing .flux_nodes or .edge_curvature().
-check_flux_layout <- function(hw = 1.45, hh = 0.5, margin = 0.1, y_scale = 1) {
-  nodes <- .nodes_at(y_scale)
-  e <- .network_paths(hw, hh, y_scale)
-  out <- list()
-  for (i in seq_len(nrow(e))) {
-    p <- e$path[[i]]
-    for (k in seq_len(nrow(nodes))) {
-      if (nodes$pool[k] %in% c(e$from[i], e$to[i])) next
-      if (any(abs(p$x - nodes$x[k]) < hw + margin & abs(p$y - nodes$y[k]) < hh + margin))
-        out[[length(out) + 1]] <- data.frame(from = e$from[i], to = e$to[i],
-                                             passes_under = nodes$pool[k])
-    }
-  }
-  if (length(out)) do.call(rbind, out)
-  else data.frame(from = character(0), to = character(0), passes_under = character(0))
 }
 
 # rectangle overlap (rectangles as c(xmin, xmax, ymin, ymax))
@@ -873,7 +848,7 @@ flux_mass_balance <- function(net, pair = NULL, tol = 1e-4, per_year = 365, warn
   model_dydt <- function(obj) {
     if (is.null(obj) || is.null(obj$init_state_spin)) return(NULL)
     p <- obj$parms; p$climate_forcing <- make_climate_forcing_equilibrium(p)
-    d <- obj$wrapped_model(0, obj$init_state_spin, p)[[1]]
+    d <- obj$model_fn(0, obj$init_state_spin, p)[[1]]
     per_year * d
   }
   arms <- list(baseline = if (!is.null(pair)) pair$baseline else NULL,
@@ -948,8 +923,8 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   red <- "#b2182b"; blue <- "#2166ac"; mid_col <- "#d9d9d9"; grey <- "grey60"; faint <- "grey80"
   animal_fill <- "#fbd5b5"; npp_fill <- "#d9ead3"
 
-  # geometry: y_scale 0.75 / hh 0.55 is the most compact layout that
-  # check_flux_layout() passes; landscape keeps the earlier, roomier one
+  # geometry: portrait uses the most compact layout in which no arrow passes
+  # under a box (y_scale 0.75, hh 0.55); landscape is a little roomier
   stub_len <- 1.0; hw <- 1.45
   ys      <- if (layout == "portrait") 0.75 else 0.8
   hh      <- if (layout == "portrait") 0.55 else 0.62
@@ -1001,11 +976,10 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
       paste0(if (v > 0) "+" else U$minus, s)
     }, "")
   }
-  # % change of the no-animal value (new with animals = +Inf), and its colour
-  # on ONE diverging scale for pools and fluxes: red (smaller) - light grey
-  # (unchanged) - blue (larger), clamped at +/- pct_clamp. The middle is grey,
-  # not white, so small changes stay visible as arrows on a white page. The
-  # scale is square-root (pct_pos()), so changes of a few % are visibly tinted.
+  # % change of the no-animal stock (new with animals = +Inf) and its box
+  # colour on a diverging scale: red (smaller) - light grey (unchanged) - blue
+  # (larger), clamped at +/- pct_clamp. The scale is square-root (pct_pos()),
+  # so changes of a few % are visibly tinted.
   pct_of  <- function(d, b) ifelse(abs(b) > 0, 100 * d / abs(b), ifelse(d > 0, Inf, -Inf))
   pct_pos <- function(p) sign(p) * sqrt(pmin(1, abs(p) / pct_clamp))    # -1 .. 1
   pal     <- grDevices::colorRampPalette(c(red, "#f4a582", mid_col, "#92c5de", blue))(201)
@@ -1025,8 +999,7 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
   # one scenario panel
   #----------------------------------------------------------------------#
   # numbers = absolute change (pools g C m-2, fluxes g C m-2 yr-1), with sign;
-  # colour = % change of the no-animal value, ONE scale for pools and fluxes
-  # (pct_pal(); a flux that only exists with animals counts as >= +pct_clamp)
+  # box colour = % change of the no-animal stock; arrow colour = direction
   scenario_panel <- function(net, title) {
     nodes <- box_label(nodes0, net$scenario)
     st <- net$stocks[match(nodes$pool, net$stocks$pool), ]
@@ -1049,7 +1022,7 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
     # colour; small change grey; no change (|change| < zero_tol) faint dashed
     none <- function(v) abs(v) < zero_tol
     big  <- function(v) !none(v) & abs(v) >= sig_frac * pmax_d
-    colf <- function(d, b = NULL) ifelse(none(d), faint, ifelse(!big(d), grey,
+    colf <- function(d) ifelse(none(d), faint, ifelse(!big(d), grey,
                                          ifelse(d > 0, blue, red)))
     lwc  <- function(d) ifelse(none(d), 0.2, lw_of(d))
     ltc  <- function(d) ifelse(none(d), "22", "solid")
@@ -1058,12 +1031,12 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
     paths <- do.call(rbind, lapply(ord, function(i) {
       p <- geo$path[[pe$g[i]]]
       data.frame(id = paste("e", i), x = p$x, y = p$y, lw = lwc(pe$delta[i]),
-                 col = colf(pe$delta[i], pe$baseline[i]), lt = ltc(pe$delta[i]))
+                 col = colf(pe$delta[i]), lt = ltc(pe$delta[i]))
     }))
     ipaths <- do.call(rbind, lapply(seq_len(nrow(ins)), function(i) {
       p <- npp_path(ins$to[i], nodes)
       data.frame(id = paste("in", i), x = p$x, y = p$y, lw = lwc(ins$delta[i]),
-                 col = colf(ins$delta[i], ins$baseline[i]), lt = ltc(ins$delta[i]))
+                 col = colf(ins$delta[i]), lt = ltc(ins$delta[i]))
     }))
     paths <- rbind(ipaths, paths)
 
@@ -1074,7 +1047,7 @@ plot_flux_network_summary <- function(nets, layout = c("portrait", "landscape"),
       ex <- nodes$x[k] + s$dx * (hw + 0.12); ey <- nodes$y[k] + s$dy * (hh + 0.12)
       fx <- ex + s$dx * stub_len;            fy <- ey + s$dy * stub_len
       spath[[j]] <- data.frame(id = paste("s", j), x = c(ex, fx), y = c(ey, fy),
-                               lw = lwc(s$delta), col = colf(s$delta, s$baseline), lt = ltc(s$delta))
+                               lw = lwc(s$delta), col = colf(s$delta), lt = ltc(s$delta))
       word <- c(CO2 = U$co2, LEACH = "Leached")[[s$kind]]
       txt  <- if (big(s$delta)) paste(word, fmt_signed(s$delta)) else word
       hj <- if (s$dx > 0) 0 else if (s$dx < 0) 1 else 0.5

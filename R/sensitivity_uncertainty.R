@@ -1,14 +1,9 @@
 #------------------------------------------------------------------------#
 # Sensitivity analysis: uncertainty propagation (Latin hypercube) ----
 #------------------------------------------------------------------------#
-# Helper functions for Scripts/4_uncertainty_animal_effect.R. They were moved here from the scripts so
-# that every custom function is defined BEFORE the script's analysis code
-# runs (sourced at the top of the script), which also lets
-# debugonce_functions() flag them all for step-through debugging.
-#
-# These functions read settings and data that the script creates at top level
-# (listed per function under 'Needs'). They are looked up when the function is
-# CALLED, so source this file first and run the script's settings before use.
+# Helper functions for Scripts/4_uncertainty_animal_effect.R. Some functions
+# read objects that the script creates at top level (listed under 'Needs');
+# these are looked up when the function is called.
 
 #------------------------------------------------------------------------#
 # q_trunc_norm() ----

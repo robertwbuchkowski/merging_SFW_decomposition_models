@@ -58,17 +58,16 @@ effect_at_slope <- function(pair, param, s, pool, animal) {
 # model uses (see the header):
 #   k_d = k (1 - s (f - f0) R),   s_d = s / (1 - s (f - f0) R)
 # Returns one row per fraction.
-fit_reference_series <- function(scenario, fracs, scen, fitted, effect_spec,
-                                 model = "millennial") {
-  pair0 <- setup_scenario_pair(model, scen, scenario)
-  pair0 <- apply_fitted_params(pair0, fitted, model, scenario, verbose = FALSE)
+fit_reference_series <- function(scenario, fracs, scen, fitted, effect_spec) {
+  pair0 <- setup_scenario_pair(scen, scenario)
+  pair0 <- apply_fitted_params(pair0, fitted, scenario, verbose = FALSE)
   animal <- intersect(c("Earthworm", "Detritivore"), pair0$treatment$active)
   if (!length(animal)) return(NULL)
   animal <- animal[1]
-  es <- get_effect_target(effect_spec, model, scenario, animal)
+  es <- get_effect_target(effect_spec, scenario, animal)
   if (is.null(es) || is.null(es$param) || !es$param %in% names(ref_effect_spec)) return(NULL)
   spec <- ref_effect_spec[[es$param]]
-  bp   <- animal_fit_spec(animal, model, scenario)$biomass_param
+  bp   <- animal_feeding_param[[animal]]
   R    <- pair0$treatment$parms[[spec$ref]]
   k    <- pair0$treatment$parms[[spec$intercept]]
   f0   <- if (is.null(pair0$treatment$parms$nontrophic_ref_frac)) 0 else
@@ -100,7 +99,7 @@ fit_reference_series <- function(scenario, fracs, scen, fitted, effect_spec,
     } else if (status == "fitted") {
       pair$baseline <- spinup_equilibrium(pair$baseline, verbose = FALSE)
       fit <- tryCatch(suppressWarnings(
-        fit_animal_params(pair$treatment, pair$baseline, animal = animal, scenario = scenario,
+        fit_animal_params(pair$treatment, pair$baseline, animal = animal,
                           effect_pool = es$pool, target_effect_pct = es$pct,
                           effect_param = es$param, verbose = FALSE)$fit),
         error = function(e) NULL)

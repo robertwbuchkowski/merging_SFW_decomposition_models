@@ -27,7 +27,7 @@
 # The REALISM FILTER (Scripts/4) is NOT applied to the Sobol' design (Sobol'
 # indices assume independent inputs; conditioning on a realistic baseline
 # would make them dependent). It is reported separately: which samples have
-# a realistic baseline and how the effect differs among them (option A).
+# a realistic baseline and how the effect differs among them.
 # Settings are read from the script (listed per function under 'Needs').
 
 #------------------------------------------------------------------------#
@@ -42,7 +42,7 @@ soil_values_feasible <- function(pv, base_parms) {
   if (!length(sp)) return(TRUE)
   p <- base_parms
   for (nm in sp) p[[nm]] <- pv[[nm]]
-  !nzchar(infeasible_soil(derive_fn(p)))
+  !nzchar(infeasible_soil(derive_millennial_parms(p)))
 }
 
 #------------------------------------------------------------------------#
@@ -228,7 +228,7 @@ run_sobol_scenario <- function(scenario, si = 1) {
   si_tab$is_animal <- si_tab$factor %in% ps$animal
   si_tab$label     <- pretty_param(si_tab$factor, scenario)
 
-  # realism filter, reported separately (option A): A and B rows
+  # realism filter, reported separately: A and B rows
   YAB <- Y[seq_len(2 * N), , drop = FALSE]
   pass_pool <- vapply(seq_len(nrow(tg)), function(j) {
     v <- YAB[, paste0("base_", tg$pool[j])]
@@ -327,7 +327,7 @@ plot_sobol_indices <- function(ind, summ, output_use = "pct", n_top = 10) {
 #------------------------------------------------------------------------#
 # Used in: Scripts/6_sobol_variance_partition.R (section: Figures)
 # The animal effect over all A and B samples vs the samples with a realistic
-# baseline (realism filter reported separately, option A).
+# baseline (realism filter reported separately).
 plot_sobol_realism <- function(samples, summ, output_use = "pct") {
   summ <- summ[summ$output == output_use, , drop = FALSE]
   samples$value <- samples[[if (output_use == "abs") "effect" else "effect_pct"]]

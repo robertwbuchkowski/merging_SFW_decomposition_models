@@ -1,5 +1,5 @@
 #------------------------------------------------------------------------#
-# UNCERTAINTY OF THE HEADLINE ANIMAL EFFECT (Latin hypercube) ----
+# 4. Uncertainty of the headline animal effect (Latin hypercube) ----
 #------------------------------------------------------------------------#
 # Propagates parameter uncertainty to the headline result: the equilibrium
 # animal effect on total soil + root C, per scenario:
@@ -50,38 +50,25 @@
 #   animal_effect_uncertainty_diagnostics.csv / _samples.csv / _inputs.csv,
 #   baseline_targets_used.csv, figures/animal_effect_uncertainty.png
 #
-# Run from the project root (needs Results/fitted_animal_params.csv from
-# Scripts/1). Helper functions: R/sensitivity_helpers.R, R/sensitivity_uncertainty.R.
+# Needs Results/fitted_animal_params.csv and fitted_intercept_slope_ranges.csv
+# from Scripts/1. Helper functions: R/sensitivity_helpers.R,
+# R/sensitivity_uncertainty.R.
 library(pacman); p_load(deSolve, rootSolve, tidyverse)
-source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
-source("R/derive_millennial_parms.R")
-source("R/setup.R");           source("R/compare_functions.R")
-source("R/fit_animals.R");     source("R/dynamic_spinup.R")
-source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")   # model_cluster()
+source("R/climate_forcing.R"); source("R/millennial_model.R")
+source("R/setup.R");           source("R/spinup.R")
+source("R/compare_functions.R"); source("R/fit_animals.R")
+source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")
 source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds, solver
 source("R/sensitivity_helpers.R")     # parameter sets, SD rule, model evaluation
 source("R/sensitivity_uncertainty.R") # sampling, headline effects, realism filter
-source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
-model     <- "millennial"
 scen      <- read_scenarios("Data")
 scenarios <- names(scen)
-
-use_fitted_params <- TRUE
-# results and the fitted animal parameters (Scripts/1) are in Results/
-res_dir <- res_dir_default;           dir.create(res_dir, showWarnings = FALSE, recursive = TRUE)
+res_dir <- res_dir_default;               dir.create(res_dir, showWarnings = FALSE, recursive = TRUE)
 fig_dir <- file.path(res_dir, "figures"); dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
-fitted_file <- file.path(res_dir, "fitted_animal_params.csv")
-fitted_params <- if (use_fitted_params && file.exists(fitted_file))
-  load_fitted_params(fitted_file, fallback = file.path(res_dir, "animal_fit_summary_long.csv")) else NULL
-if (use_fitted_params && is.null(fitted_params))
-  stop("No ", fitted_file, ": run Scripts/1 first ",
-       "(or set use_fitted_params <- FALSE to use the uncalibrated animal parameters).")
-
-
-derive_fn <- match.fun(model_table[[model]]$derive)
+fitted_params <- load_fitted_params(file.path(res_dir, "fitted_animal_params.csv"))
 
 #------------------------------------------------------------------------#
 # Sampling and filter settings ----
@@ -97,8 +84,8 @@ up_seed     <- 20260827
 up_rarefy_n    <- NULL
 up_rarefy_step <- 500
 
-# Baseline realism filter (up_filter_pools, up_filter_factor, ..., up_targets_file):
-# set in R/sensitivity_settings.R, shared with Scripts/6 (Sobol' analysis).
+# The baseline realism filter (up_filter_pools, up_filter_factor, ...,
+# up_targets_file) is set in R/sensitivity_settings.R.
 
 #------------------------------------------------------------------------#
 # Parallel execution ----
@@ -109,26 +96,19 @@ if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot 
 #------------------------------------------------------------------------#
 # Reported parameter uncertainty and parameter classes ----
 #------------------------------------------------------------------------#
-unc_all <- tryCatch(read_param_uncertainty("Data/scenario_parameters.csv", warn_cv = FALSE),
-                    error = function(e) { message("uncertainty read failed: ",
-                                                  conditionMessage(e)); NULL })
-animal_unc <- if (!is.null(unc_all))
-  unc_all[unc_all$category %in% c("Animal", "Effect"), , drop = FALSE] else NULL
-scenspec_unc <- if (!is.null(unc_all))
-  unc_all[unc_all$category %in% c("Environment", "Productivity"), , drop = FALSE] else NULL
+unc_all      <- read_param_uncertainty("Data/scenario_parameters.csv")
+animal_unc   <- unc_all[unc_all$category %in% c("Animal", "Effect"), , drop = FALSE]
+scenspec_unc <- unc_all[unc_all$category %in% c("Environment", "Productivity"), , drop = FALSE]
 
 #------------------------------------------------------------------------#
 # Start the worker pool ----
 #------------------------------------------------------------------------#
 cl <- model_cluster(
   n_cores,
-  source_files = c("R/climate_forcing.R", "R/spinup.R", "R/derive_millennial_parms.R",
-                   "R/millennial_model.R",
-                   "R/setup.R", "R/compare_functions.R", "R/fit_animals.R",
-                   "R/sensitivity_settings.R",
-                   "R/sensitivity_helpers.R",
-                   "R/sensitivity_uncertainty.R"),
-  export = c("derive_fn"))
+  source_files = c("R/climate_forcing.R", "R/millennial_model.R", "R/setup.R",
+                   "R/spinup.R", "R/compare_functions.R", "R/fit_animals.R",
+                   "R/sensitivity_settings.R", "R/sensitivity_helpers.R",
+                   "R/sensitivity_uncertainty.R"))
 if (!is.null(cl)) cat("Running model evaluations on", length(cl), "worker processes.\n")
 
 #------------------------------------------------------------------------#
@@ -139,8 +119,8 @@ write_csv(up$samples,     file.path(res_dir, "animal_effect_uncertainty_samples.
 write_csv(up$summary,     file.path(res_dir, "animal_effect_uncertainty_summary.csv"))
 write_csv(up$diagnostics, file.path(res_dir, "animal_effect_uncertainty_diagnostics.csv"))
 write_csv(up$inputs,      file.path(res_dir, "animal_effect_uncertainty_inputs.csv"))
-# (its columns sd_unwidened, fitted_range_lo/hi show the check against the
-#  intercept / slope ranges fitted by Scripts/1)
+# (columns sd_unwidened, fitted_range_lo/hi: the check against the intercept /
+#  slope ranges fitted by Scripts/1)
 write_csv(up$targets,     file.path(res_dir, "baseline_targets_used.csv"))
 
 # manuscript tables: default + median (95% interval), two significant figures

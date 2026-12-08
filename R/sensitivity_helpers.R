@@ -1,15 +1,11 @@
 #------------------------------------------------------------------------#
 # Sensitivity analysis: parameter sets, ranges and model evaluation ----
 #------------------------------------------------------------------------#
-# Helper functions for the sensitivity scripts. They were moved here from the scripts so
-# that every custom function is defined BEFORE the script's analysis code
-# runs (sourced at the top of the script), which also lets
-# debugonce_functions() flag them all for step-through debugging.
-#
-# Shared settings (parameter list, SD rule, bounds) are in R/sensitivity_settings.R.
-# These functions read settings and data that the script creates at top level
-# (listed per function under 'Needs'). They are looked up when the function is
-# CALLED, so source this file first and run the script's settings before use.
+# Helper functions shared by Scripts/4 (uncertainty), 5 (identifiability) and
+# 6 (Sobol'). Shared settings (parameter list, SD rule, bounds) are in
+# R/sensitivity_settings.R. Some functions read objects that the script creates
+# at top level (listed under 'Needs'); these are looked up when the function
+# is called.
 
 #------------------------------------------------------------------------#
 # pretty_param() ----
@@ -35,7 +31,7 @@ pretty_param <- function(x, scenario = NULL) {
 #------------------------------------------------------------------------#
 # param_bounds() ----
 #------------------------------------------------------------------------#
-# Used in: called by clamp_to_bounds(), param_sd_info()
+# Used in: called by param_sd_info()
 # Needs (set in R/sensitivity_settings.R): param_bound_table, bound_exempt_prefix,
 #   positive_floor_frac, sign_free_params
 # Physical bounds for one parameter, as c(lower, upper) with attribute "why"
@@ -77,22 +73,13 @@ param_bounds <- function(param, default = NA_real_, parms = NULL) {
 }
 
 #------------------------------------------------------------------------#
-# clamp_to_bounds() ----
-#------------------------------------------------------------------------#
-# Used in: called by range_for()
-clamp_to_bounds <- function(v, param, default = NA_real_) {
-  b <- param_bounds(param, default); pmin(pmax(v, b[1]), b[2])
-}
-
-#------------------------------------------------------------------------#
 # set_param() ----
 #------------------------------------------------------------------------#
 # Used in: called by headline_effects(), sobol_model_output()
-# Needs (set in Scripts/4, 5 and 6): derive_fn
-# set_param(): change ONE parameter and rebuild derived params + forcing.
+# Change one parameter and rebuild the derived parameters and the forcing.
 set_param <- function(obj, param, value) {
   obj$parms[[param]]        <- value
-  obj$parms                 <- derive_fn(obj$parms)
+  obj$parms                 <- derive_millennial_parms(obj$parms)
   obj$parms$climate_forcing <- make_climate_forcing(obj$parms)
   obj
 }
@@ -101,7 +88,7 @@ set_param <- function(obj, param, value) {
 # infeasible_soil() ----
 #------------------------------------------------------------------------#
 # Used in: called by effect_scalar(), headline_effects()
-# infeasible_soil(): parameter sets that describe an impossible soil. Porosity
+# Parameter sets that describe an impossible soil. Porosity
 # (1 - BD / rho_p) must be positive and exceed the mean soil moisture, otherwise
 # the moisture functions take the square root of a negative number.
 # Returns "" or a short reason; such evaluations are skipped and reported, not solved.
@@ -117,7 +104,7 @@ infeasible_soil <- function(parms) {
 #------------------------------------------------------------------------#
 # Used in: called by animal_effect_totalC(), headline_effects()
 # Needs (set in R/sensitivity_settings.R): collapse_rel, kb_floor
-# regime_flags(): which special regime (if any) an equilibrium pair is in.
+# Which special regime (if any) an equilibrium pair is in.
 # Returns "" (normal), "microbe_collapse", "kb_floor" or both joined by "+".
 regime_flags <- function(eq_b, eq_t, parms) {
   f   <- character(0)
@@ -211,7 +198,7 @@ param_sd_info <- function(scenario, param, default, use_reported_sd = TRUE,
 #   ident_sensitivity()
 # Needs (set in Scripts/4, 5 and 6): animal_unc, scenspec_unc
 # Needs (set in R/sensitivity_settings.R): sweep_params, seasonal_only_params
-# param_set_for(): the parameters screened in one scenario and their class
+# The parameters screened in one scenario and their class
 # (general / scenario-specific / animal). Shared by the uncertainty
 # propagation, the Sobol' analysis and the identifiability analysis, so all
 # use exactly the same parameter set. Parameters that only
@@ -240,16 +227,14 @@ param_set_for <- function(scenario, parms_here) {
 #------------------------------------------------------------------------#
 # Used in: called by run_uncertainty_propagation_fn(), run_sobol_scenario(),
 #   ident_sensitivity()
-# Needs (set in Scripts/4, 5 and 6): fitted_params, model, scen
+# Needs (set in Scripts/4, 5 and 6): fitted_params, scen
 # Needs (set in R/sensitivity_settings.R): eq_max_time
 # Base scenario pair with the fitted animal parameters applied, plus the
 # NOMINAL equilibria (all parameters at their values; constant mean forcing):
 #   nominal_b, nominal_t  e.g. the reference of the realism filter
 make_base_pair <- function(scenario, with_reference = TRUE) {
-  bp <- setup_scenario_pair(model, scen, scenario)
-  if (!is.null(fitted_params))
-    bp <- apply_fitted_params(bp, fitted_params,
-                                        model, scenario, verbose = FALSE)
+  bp <- setup_scenario_pair(scen, scenario)
+  bp <- apply_fitted_params(bp, fitted_params, scenario, verbose = FALSE)
   if (with_reference) {
     b <- spinup_equilibrium(bp$baseline, max_time = eq_max_time, verbose = FALSE)
     t <- spinup_equilibrium(bp$treatment, warm_start = b$init_state_spin,

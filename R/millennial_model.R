@@ -1,6 +1,9 @@
 #------------------------------------------------------------------------#
-# Updated Millennial v2 ODE ----
+# Millennial v2 soil carbon model with plants and soil animals ----
 #------------------------------------------------------------------------#
+# millennial_model_wplant(time, state, parms): the derivatives for deSolve /
+# rootSolve, plus a mass-balance check. derive_millennial_parms() (below)
+# adds the derived parameters.
 
 # Original Millennial model license:
 # MIT License
@@ -15,17 +18,19 @@
 
 
 #------------------------------------------------------------------------#
-# Simplified pool structure ----
+# Pools ----
 #------------------------------------------------------------------------#
-# The separate organic-horizon pools of the earlier version were merged into
-# the mineral-soil pools of Millennial v2:
-#   Organic (fragmented litter)  -> P (particulate organic C, POM)
-#   DOM (dissolved organic C)    -> L (low molecular weight C, LMWC)
-#   MIC (organic-horizon microbes) -> B (microbial biomass)
-# Litter and CWD therefore fragment straight into P, and soil microbes (B)
-# depolymerize litter and CWD into L with the same enzyme kinetics they use
-# on POM (alpha_pl, Ea_pl, K_pl). All dissolved C (litter/CWD
-# depolymerization, root exudates, microbial necromass) enters L.
+#   C_root_herb, C_root_tree   herbaceous and tree roots
+#   Earthworm, Detritivore, RootHerb   animal biomass
+#   Litter, CWD                surface litter and coarse woody debris
+#   P, L, A, M, B              Millennial v2: particulate organic C (POM), low
+#                              molecular weight C (LMWC), aggregate C,
+#                              mineral-associated organic C (MAOC), microbes
+# Litter and CWD fragment into P, and microbes (B) depolymerize litter and
+# CWD into L with the same enzyme kinetics they use on POM (alpha_pl, Ea_pl,
+# K_pl). All dissolved C (litter/CWD depolymerization, root exudates,
+# microbial necromass) enters L. Aboveground plant tissue is not a pool: it
+# passes straight to Litter (leaves) and CWD (wood).
 
 .POOLS_MILLENNIAL <- c(
   "C_root_herb", "C_root_tree",
@@ -104,20 +109,16 @@ millennial_model_wplant <- function(time, state, parms){
   psi_matric                   <- parms[["psi_matric"]]
   root_dormancy_temp           <- parms[["root_dormancy_temp"]]
   slope_pint_det_k_frag_litter <- parms[["slope_pint_det_k_frag_litter"]]
-  # NON-TROPHIC effect reference: the default rate parameters (k_b,
-  # k_frag_litter) apply at an animal biomass of nontrophic_ref_frac x the
-  # animal's equilibrium (input) biomass (ref_biomass_*, set by setup_model()).
-  # 0 (default) = the default rates describe a soil WITHOUT the animal.
+  # Non-trophic effects: the rate parameters k_b and k_frag_litter apply at
+  # an animal biomass of nontrophic_ref_frac x the animal's reference biomass
+  # (ref_biomass_*, set by setup_model()).
   nontrophic_ref_frac          <- if (is.null(parms[["nontrophic_ref_frac"]])) 0 else parms[["nontrophic_ref_frac"]]
   ref_ew  <- nontrophic_ref_frac * (if (is.null(parms[["ref_biomass_Earthworm"]]))   0 else parms[["ref_biomass_Earthworm"]])
   ref_det <- nontrophic_ref_frac * (if (is.null(parms[["ref_biomass_Detritivore"]])) 0 else parms[["ref_biomass_Detritivore"]])
   theta_opt                    <- parms[["theta_opt"]]
   winter_root_act_prop         <- parms[["winter_root_act_prop"]]
 
-  # Direct state reads. .ns is the set of pools actually passed in; any
-  # pool NOT in .ns defaults to 0, so this SAME function works either on
-  # the full state (via the wrapper) or on a scenario-specific reduced
-  # state that omits inactive pools entirely.
+  # Pools that are not in `state` (switched off in the scenario) are 0.
   .ns <- names(state)
   C_root_herb <- if ("C_root_herb" %in% .ns) state[["C_root_herb"]] else 0
   C_root_tree <- if ("C_root_tree" %in% .ns) state[["C_root_tree"]] else 0
@@ -136,11 +137,9 @@ millennial_model_wplant <- function(time, state, parms){
     #------------------------------------------------------------------------#
     # Feeding-rate adjustment factors ----
     #------------------------------------------------------------------------#
-    # Feeding-rate adjustment factors: one knob per animal scales ALL of
-    # that animal's feeding coefficients together (default 1 = no change).
-    # The animal fitting tunes these (adj_*) rather than the individual c_*
-    # rates, so an animal that feeds on several pools keeps its relative
-    # food preferences while its overall feeding rate goes up or down.
+    # One multiplier per animal (adj_*) scales all of its feeding
+    # coefficients. The animal fitting (Scripts/1) tunes these, so an animal
+    # that feeds on several pools keeps its relative food preferences.
     c_earthworm_litter <- adj_earthworm    * c_earthworm_litter
     c_earthworm_soil   <- adj_earthworm    * c_earthworm_soil
     c_detritivores     <- adj_detritivores * c_detritivores
@@ -170,12 +169,10 @@ millennial_model_wplant <- function(time, state, parms){
     #------------------------------------------------------------------------#
     # Inputs from annual NPP + allocation + timing forcings ----
     #------------------------------------------------------------------------#
-    # INPUTS FROM ANNUAL NPP + ALLOCATION + TIMING FORCINGS.
-    # NPP_herb / NPP_tree are ANNUAL parameters (g C m-2 yr-1). We work directly
-    # from the annual value and route each allocation to its destination with
-    # its OWN within-year timing weight (each sums to 1 over the year, so the
-    # annual input equals allocation x annual NPP). A group is switched off by
-    # zeroing its ROOT pool (the remaining plant pool), which zeroes its NPP.
+    # NPP_herb / NPP_tree are annual (g C m-2 yr-1). Each allocation goes to
+    # its destination with its own within-year timing weight (each sums to 1
+    # over the year, so the annual input equals allocation x annual NPP). A
+    # plant group is switched off by zeroing its root pool, which zeroes its NPP.
     #   leaves (1 - a_root_herb)[herb] + a_leaf_tree[tree] -> Litter, autumn peak
     #                                                         + summer trickle
     #   wood   a_wood_tree[tree]                            -> CWD,    uniform
@@ -477,4 +474,17 @@ millennial_model_wplant <- function(time, state, parms){
         dB)
     names(.dvec) <- .POOLS_MILLENNIAL
     list(.dvec[names(state)], mass_balance_check = unname(mass_balance_check))
+}
+
+#------------------------------------------------------------------------#
+# derive_millennial_parms() ----
+#------------------------------------------------------------------------#
+# Derived parameters: porosity from bulk and particle density. Also checks
+# that the tree allocation fractions sum to 1 (with a tolerance for
+# floating-point rounding).
+derive_millennial_parms <- function(parms) {
+  if (abs(parms$a_leaf_tree + parms$a_wood_tree + parms$a_root_tree - 1) > 1e-6)
+    stop("Tree biomass allocation must sum to 1.")
+  parms$phi_por <- 1 - parms$BD / parms$rho_p
+  parms
 }

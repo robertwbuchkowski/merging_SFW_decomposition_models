@@ -35,12 +35,11 @@
 # set_params() ----
 #------------------------------------------------------------------------#
 # Used in: called by ident_observations()
-# Needs (set in Scripts/5): derive_fn
-# Set several parameters at once, then rebuild derived parameters and the
-# forcing ONCE (set_param() does that after every single change).
+# Set several parameters at once, then rebuild the derived parameters and the
+# forcing once.
 set_params <- function(obj, pv) {
   for (nm in names(pv)) obj$parms[[nm]] <- pv[[nm]]
-  obj$parms                 <- derive_fn(obj$parms)
+  obj$parms                 <- derive_millennial_parms(obj$parms)
   obj$parms$climate_forcing <- make_climate_forcing(obj$parms)
   obj
 }
@@ -87,7 +86,7 @@ ident_observations <- function(pv, base_pair, settings, ref = NULL) {
   parms <- pair$treatment$parms
   parms$climate_forcing <- make_climate_forcing_equilibrium(parms)
   out <- deSolve::ode(y = ws, times = 365 * (0:s$ts_years),
-                      func = pair$treatment$wrapped_model, parms = parms,
+                      func = pair$treatment$model_fn, parms = parms,
                       rtol = s$ode_tol, atol = s$ode_tol)
   out <- as.data.frame(out)
   if (nrow(out) < s$ts_years + 1) stop("introduction run failed")
@@ -142,8 +141,8 @@ make_ident_fun <- function(base_pair, settings, ref, pv0) {
 # ident_sensitivity() ----
 #------------------------------------------------------------------------#
 # Used in: Scripts/5_parameter_identifiability.R (section: Sensitivities)
-# Needs (set in Scripts/5): model, scen, fitted_params, unc_all, animal_unc,
-#   scenspec_unc, derive_fn (via make_base_pair(), param_set_for())
+# Needs (set in Scripts/5): scen, fitted_params, unc_all, animal_unc,
+#   scenspec_unc (via make_base_pair(), param_set_for())
 # Local sensitivities of all artificial observations to the parameters to be
 # estimated in one scenario: the parameter set of the uncertainty and Sobol'
 # analyses WITHOUT the site-specific parameters when settings$site_known is

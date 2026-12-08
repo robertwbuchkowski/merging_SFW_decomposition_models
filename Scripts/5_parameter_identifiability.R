@@ -1,5 +1,5 @@
 #------------------------------------------------------------------------#
-# PARAMETER IDENTIFIABILITY WITH DIFFERENT TYPES OF DATA (FME) ----
+# 5. Parameter identifiability with different types of data (FME) ----
 #------------------------------------------------------------------------#
 # Which parameters could be estimated from which kind of field data?
 # Local identifiability analysis (Brun, Reichert & Kuensch 2001) with the FME
@@ -57,37 +57,23 @@
 #   figures/identifiability_summary.png, identifiability_animal_params.png,
 #   figures/identifiability_all_params.png
 #
-# HELPER FUNCTIONS live in R/identifiability.R (sourced below).
+# Helper functions: R/identifiability.R.
 library(pacman); p_load(deSolve, rootSolve, tidyverse, FME)
-source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
-source("R/derive_millennial_parms.R")
-source("R/setup.R");           source("R/compare_functions.R")
-source("R/fit_animals.R");     source("R/dynamic_spinup.R")
-source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")   # model_cluster()
+source("R/climate_forcing.R"); source("R/millennial_model.R")
+source("R/setup.R");           source("R/spinup.R")
+source("R/compare_functions.R"); source("R/fit_animals.R")
+source("R/scenario_uncertainty.R"); source("R/parallel_cluster.R")
 source("R/sensitivity_settings.R")    # shared: parameter list, SD rule, bounds, solver
 source("R/sensitivity_helpers.R")     # parameter sets, make_base_pair(), infeasible_soil()
 source("R/identifiability.R")         # artificial data, sensitivities, collinearity
-source("R/millennial_model.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
-model     <- "millennial"
 scen      <- read_scenarios("Data")
 scenarios <- names(scen)
-
-use_fitted_params <- TRUE
-# results and the fitted animal parameters (Scripts/1) are in Results/
-res_dir <- res_dir_default;           dir.create(res_dir, showWarnings = FALSE, recursive = TRUE)
+res_dir <- res_dir_default;               dir.create(res_dir, showWarnings = FALSE, recursive = TRUE)
 fig_dir <- file.path(res_dir, "figures"); dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
-fitted_file <- file.path(res_dir, "fitted_animal_params.csv")
-fitted_params <- if (use_fitted_params && file.exists(fitted_file))
-  load_fitted_params(fitted_file, fallback = file.path(res_dir, "animal_fit_summary_long.csv")) else NULL
-if (use_fitted_params && is.null(fitted_params))
-  stop("No ", fitted_file, ": run Scripts/1 first ",
-       "(or set use_fitted_params <- FALSE to use the uncalibrated animal parameters).")
-
-
-derive_fn <- match.fun(model_table[[model]]$derive)
+fitted_params <- load_fitted_params(file.path(res_dir, "fitted_animal_params.csv"))
 
 #------------------------------------------------------------------------#
 # Artificial data and identifiability settings ----
@@ -129,13 +115,9 @@ if (isTRUE(getOption("sfw.debugonce", FALSE))) n_cores <- 1   # debugger cannot 
 #------------------------------------------------------------------------#
 # Parameter sets (same as the uncertainty and Sobol' analyses) ----
 #------------------------------------------------------------------------#
-unc_all <- tryCatch(read_param_uncertainty("Data/scenario_parameters.csv", warn_cv = FALSE),
-                    error = function(e) { message("uncertainty read failed: ",
-                                                  conditionMessage(e)); NULL })
-animal_unc <- if (!is.null(unc_all))
-  unc_all[unc_all$category %in% c("Animal", "Effect"), , drop = FALSE] else NULL
-scenspec_unc <- if (!is.null(unc_all))
-  unc_all[unc_all$category %in% c("Environment", "Productivity"), , drop = FALSE] else NULL
+unc_all      <- read_param_uncertainty("Data/scenario_parameters.csv")
+animal_unc   <- unc_all[unc_all$category %in% c("Animal", "Effect"), , drop = FALSE]
+scenspec_unc <- unc_all[unc_all$category %in% c("Environment", "Productivity"), , drop = FALSE]
 
 #------------------------------------------------------------------------#
 # Sensitivities of the artificial data (FME::sensFun) ----
@@ -147,14 +129,12 @@ one_scenario <- function(s, settings) tryCatch(ident_sensitivity(s, settings),
   error = function(e) { message("identifiability failed for ", s, ": ", conditionMessage(e)); NULL })
 cl <- model_cluster(
   n_cores,
-  source_files = c("R/climate_forcing.R", "R/spinup.R", "R/derive_millennial_parms.R",
-                   "R/millennial_model.R",
-                   "R/setup.R", "R/compare_functions.R", "R/fit_animals.R",
-                   "R/sensitivity_settings.R",
-                   "R/sensitivity_helpers.R", "R/identifiability.R"),
+  source_files = c("R/climate_forcing.R", "R/millennial_model.R", "R/setup.R",
+                   "R/spinup.R", "R/compare_functions.R", "R/fit_animals.R",
+                   "R/sensitivity_settings.R", "R/sensitivity_helpers.R",
+                   "R/identifiability.R"),
   packages = c("deSolve", "rootSolve", "FME"),
-  export = c("derive_fn", "model", "scen", "fitted_params", "unc_all", "animal_unc",
-             "scenspec_unc"))
+  export = c("scen", "fitted_params", "unc_all", "animal_unc", "scenspec_unc"))
 sens_list <- if (is.null(cl)) lapply(scenarios, one_scenario, settings = ident_settings) else
   parallel::parLapplyLB(cl, scenarios, one_scenario, settings = ident_settings)
 if (!is.null(cl)) parallel::stopCluster(cl)
@@ -200,5 +180,4 @@ p_an <- plot_ident_params(idf$params, names(designs), set = "animal")
 ggsave(file.path(fig_dir, "identifiability_animal_params.png"), p_an, width = 11, height = 7, dpi = 150, bg = "white")
 p_all <- plot_ident_params(idf$params, names(designs), set = "all")
 ggsave(file.path(fig_dir, "identifiability_all_params.png"), p_all, width = 13, height = 14, dpi = 150, bg = "white")
-if (interactive()) print(p_sum)
 cat("\nWrote ", res_dir, "/identifiability_*.csv and figures/identifiability_*.png\n", sep = "")

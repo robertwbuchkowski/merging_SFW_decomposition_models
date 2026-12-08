@@ -1,23 +1,20 @@
+#------------------------------------------------------------------------#
+# Comparing equilibria; pool and scenario labels ----
+#------------------------------------------------------------------------#
+
+# compare_vectors(): per-pool difference and % change of `treatment` vs
+# `baseline` (named state vectors). Pools present in only one of them get NA.
 compare_vectors <- function(treatment, baseline) {
-  # All names
   all_names <- union(names(treatment), names(baseline))
-  
-  # Align vectors
   treatmenta <- treatment[all_names]
-  baselinea <- baseline[all_names]
-  
-  # Identify common elements
+  baselinea  <- baseline[all_names]
   common <- intersect(names(treatment), names(baseline))
-  
-  # Calculations
+
   diff <- treatmenta - baselinea
-  pct <- (diff / baselinea) * 100
-  
-  # Set non-common to NA
+  pct  <- (diff / baselinea) * 100
   diff[!all_names %in% common] <- NA
-  pct[!all_names %in% common] <- NA
-  
-  # Return result
+  pct[!all_names %in% common]  <- NA
+
   data.frame(
     name = all_names,
     treatment = treatmenta,
@@ -29,12 +26,9 @@ compare_vectors <- function(treatment, baseline) {
 }
 
 #------------------------------------------------------------------------#
-# Pool names (single source of truth) ----
+# Pool labels ----
 #------------------------------------------------------------------------#
-# POOL NAMES  -  the single source of truth for pool labels and order.
-# Every script and plot renames / orders / selects pools from THIS one vector.
-# Names are raw pool codes; values are the display labels. The vector order is
-# also the display order (used to order and to select pools for plotting).
+# Display label of every pool; the order is also the display order in figures.
 pool_names <- c(
   C_root_herb = "Herbaceous Root C",
   C_root_tree = "Tree Root C",
@@ -51,26 +45,22 @@ pool_names <- c(
   TotalC      = "Total C"
 )
 
-# animal biomass pools (the fauna themselves, not the soil C they act on)
+# the animal biomass pools
 animal_pool_names <- c("Earthworm", "Detritivore", "RootHerb")
 
-# relabel a vector of raw pool codes to display labels (unknown codes unchanged)
+# pool codes -> display labels (unknown codes unchanged)
 relabel_pools <- function(x)
   ifelse(x %in% names(pool_names), pool_names[x], x)
 
-# display order = the order of pool_names (as a factor-levels vector of labels)
+# display labels in display order
 pool_order <- unname(pool_names)
 
-# soil/plant pools to show in effect plots: everything except the animals
-plot_pools <- unname(pool_names[!names(pool_names) %in% animal_pool_names])
-
 #------------------------------------------------------------------------#
-# Scenario display labels (figures only) ----
+# Scenario labels ----
 #------------------------------------------------------------------------#
-# SCENARIO DISPLAY LABELS (figures only). Code names stay single words
-# (see scenario_name_map in R/setup.R); figures show these labels.
-#   pretty_scenario(x)   code name -> display label (unknown names unchanged)
-#   scenario_labeller    use in facet_wrap(~scenario, labeller = scenario_labeller)
+#   pretty_scenario(x)   scenario code name -> figure label
+#   order_scenarios(x)   scenarios as a factor in the order of scenario_labels
+#   scenario_labeller    for facet_wrap(..., labeller = scenario_labeller)
 scenario_labels <- c(
   Earthworms           = "Earthworms",
   Woodlice             = "Woodlice",
@@ -81,9 +71,6 @@ pretty_scenario <- function(x)
   ifelse(as.character(x) %in% names(scenario_labels),
          scenario_labels[as.character(x)], as.character(x))
 
-# order_scenarios(): scenarios as a factor in the order of scenario_labels
-# (Earthworms, Woodlice, Microarthropods, Herbivorous nematodes), so figure
-# panels follow that order instead of the alphabet.
 order_scenarios <- function(x) {
   x <- as.character(x); u <- unique(x)
   factor(x, levels = c(intersect(names(scenario_labels), u), setdiff(u, names(scenario_labels))))

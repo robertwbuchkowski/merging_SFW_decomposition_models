@@ -1,37 +1,33 @@
 #------------------------------------------------------------------------#
-# TEST FOR MULTIPLE STABLE STATES (alternative equilibria) ----
+# 7. Test for multiple stable states (constant forcing) ----
 #------------------------------------------------------------------------#
-# TEST FOR MULTIPLE STABLE STATES (alternative equilibria) - constant forcing
-# Microbial-explicit soil models can have more than one STABLE equilibrium
-# (e.g. an active state vs. a microbial-collapse state). This script probes each
-# scenario for that by running the constant-forcing steady-state solver from
-# MANY diverse initial conditions and checking whether they settle on distinct
-# fixed points.
+# Microbial-explicit soil models can have more than one stable equilibrium
+# (e.g. an active state and a microbial-collapse state). For each scenario the
+# constant-forcing steady-state solver is run from many diverse initial
+# conditions and the converged states are clustered.
 #
-# WHY THIS WORKS: spinup_equilibrium() uses rootSolve::runsteady, which finds a
-# steady state by FORWARD integration -- so it only lands on STABLE equilibria
-# (unstable ones repel). Sampling initial conditions across the state space and
-# clustering the converged results therefore counts the stable states and their
-# basins of attraction. This does NOT prove uniqueness (a basin we never seed
-# is missed), but repeated single-state convergence from wide, extreme starts is
-# strong evidence of a single stable state; >=2 distinct states is proof of
-# multistability.
+# spinup_equilibrium() (rootSolve::runsteady) finds a steady state by forward
+# integration, so it only lands on stable equilibria. Clustering the results
+# from widely spread starts therefore counts the stable states and their
+# basins of attraction. This does not prove uniqueness (a basin never seeded
+# is missed), but single-state convergence from wide, extreme starts is
+# strong evidence of a single stable state; >= 2 distinct states is proof of
+# multistability. The test uses the soil without animals (use_treatment) at
+# the parameter values in config/ and Data/ (no fitted animal parameters).
 #
-# Output: Results/multistability_summary.csv (one row per scenario),
-#         Results/multistability_states.csv  (every distinct state found),
-#         Results/figures/multistability_states.png
-# Run from the project root. Helper functions are in R/multistability.R.
+# Outputs (Results/):
+#   multistability_summary.csv  one row per scenario
+#   multistability_states.csv   every distinct state found
+#   figures/multistability_states.png
+# Helper functions: R/multistability.R.
 library(pacman); p_load(deSolve, rootSolve, tidyverse)
-source("R/climate_forcing.R"); source("R/spinup.R"); source("R/plot_ode_output.R")
-source("R/setup.R");           source("R/compare_functions.R")
-source("R/fit_animals.R");     source("R/dynamic_spinup.R")
-source("R/multistability.R")        # make_starts(), same_state(), cluster_states(), test_scenario()
-source("R/millennial_model.R"); source("R/derive_millennial_parms.R")
+source("R/climate_forcing.R"); source("R/millennial_model.R")
+source("R/setup.R");           source("R/spinup.R")
+source("R/compare_functions.R"); source("R/multistability.R")
 source("R/run_utils.R")
 debugonce_functions()   # only active when options(sfw.debugonce = TRUE); see Scripts/0_run_all.R
 
 set.seed(1)                                   # reproducible initial-condition draws
-model     <- "millennial"
 scen      <- read_scenarios("Data")
 scenarios <- names(scen)
 
@@ -39,19 +35,16 @@ fig_dir <- "Results/figures"; dir.create(fig_dir, showWarnings = FALSE, recursiv
 res_dir <- "Results";         dir.create(res_dir, showWarnings = FALSE, recursive = TRUE)
 
 #------------------------------------------------------------------------#
-# test settings ----
+# Test settings ----
 #------------------------------------------------------------------------#
 n_starts   <- 60        # random initial conditions per scenario (+ fixed corners)
 span_dec    <- 2        # random scaling spans +/- this many orders of magnitude
 rel_tol     <- 1e-2     # two equilibria are "the same" if max relative diff < this
 abs_floor   <- 1e-6     # ignore pools below this when comparing (numerical dust)
-use_treatment <- FALSE  # test the BASELINE (no-animal) equilibrium first
-
-# The test helpers (initial conditions, clustering of equilibria, one-scenario
-# test) are in R/multistability.R and read the settings above.
+use_treatment <- FALSE  # FALSE = soil without animals; TRUE = with animals
 
 #------------------------------------------------------------------------#
-# run all scenarios ----
+# Run all scenarios ----
 #------------------------------------------------------------------------#
 all_summary <- list(); all_states <- list()
 for (sc in scenarios) {
@@ -77,11 +70,10 @@ if (any(summary_tbl$multistable)) {
 }
 
 #------------------------------------------------------------------------#
-# FIGURE: total soil + root C of each distinct stable state per scenario ----
+# Figure: total soil + root C of each distinct stable state ----
 #------------------------------------------------------------------------#
-# FIGURE: total soil + root C of each distinct stable state per scenario, sized
-# by how many starts fell into it (basin share). Multiple points in a column =
-# multiple stable states.
+# Point size = number of starts that fell into the state (basin share).
+# More than one point in a column = multiple stable states.
 p <- ggplot(states_tbl, aes(scenario, total_soil_C, size = n_starts)) +
   scale_x_discrete(labels = pretty_scenario) +
   geom_point(alpha = 0.7, colour = "#2166ac") +
@@ -92,7 +84,6 @@ p <- ggplot(states_tbl, aes(scenario, total_soil_C, size = n_starts)) +
   theme_minimal(base_size = 11) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1))
 ggsave(file.path(fig_dir, "multistability_states.png"), p, width = 9, height = 6, dpi = 150)
-print(p)
 
 cat("\nWrote:\n  ", file.path(res_dir, "multistability_summary.csv"),
     "\n  ", file.path(res_dir, "multistability_states.csv"),

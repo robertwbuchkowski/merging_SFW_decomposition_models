@@ -1,14 +1,9 @@
 #------------------------------------------------------------------------#
 # Multistability test: initial conditions, clustering, per-scenario test ----
 #------------------------------------------------------------------------#
-# Helper functions for Scripts/7_multistability_test.R. They were moved here from the script so
-# that every custom function is defined BEFORE the script's analysis code
-# runs (sourced at the top of the script), which also lets
-# debugonce_functions() flag them all for step-through debugging.
-#
-# These functions read settings and data that the script creates at top level
-# (listed per function under 'Needs'). They are looked up when the function is
-# CALLED, so source this file first and run the script's settings before use.
+# Helper functions for Scripts/7_multistability_test.R. Some functions
+# read objects that the script creates at top level (listed under 'Needs');
+# these are looked up when the function is called.
 
 #------------------------------------------------------------------------#
 # make_starts() ----
@@ -83,9 +78,9 @@ soil_pools_of <- function(nm) setdiff(nm, c("Earthworm","Detritivore","RootHerb"
 # test_scenario() ----
 #------------------------------------------------------------------------#
 # Used in: Scripts/7_multistability_test.R (section: run all scenarios)
-# Needs (set in 7_multistability_test.R): model, n_starts, scen, span_dec, use_treatment
+# Needs (set in Scripts/7_multistability_test.R): n_starts, scen, span_dec, use_treatment
 test_scenario <- function(scenario) {
-  obj <- setup_scenario(model, scen, scenario, animals = use_treatment)
+  obj <- setup_scenario(scen, scenario, animals = use_treatment)
   y0  <- obj$working_state
   S   <- make_starts(y0, n_starts, span = span_dec)
 

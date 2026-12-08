@@ -1,22 +1,21 @@
 #------------------------------------------------------------------------#
-# SPIN-UP & STABILITY HELPERS ----
+# Equilibria and seasonal limit cycles ----
 #------------------------------------------------------------------------#
-#   spinup_equilibrium()  FAST warm-start to steady state under CONSTANT forcing
-#                         (rootSolve::runsteady forward integration). Now
-#                         ERROR-SAFE: if the solver blows up (e.g. an extreme
-#                         feeding rate during fitting overgrazes the microbes),
-#                         it returns NA + converged=FALSE instead of throwing.
-#   spinup_until_stable() SEASONAL integration to the annual limit cycle, using
-#                         a phase-robust stability test (annual means) that
-#                         ignores negligible pools. Writes PNG trajectory plots
-#                         sized for many panels.
+#   spinup_equilibrium()     steady state under constant annual-mean forcing
+#                            (rootSolve::runsteady). Used by every analysis
+#                            except the seasonal runs of Scripts/3.
+#   dynamic_spinup_newton()  the seasonal limit cycle (Newton shooting),
+#                            started from the constant-forcing equilibrium
+#   save_spinup() / load_spinup()  store a spun-up state in Data/spinup/
+#   final_state(), check_by()      small helpers for deSolve output
 
 #------------------------------------------------------------------------#
 # runsteady_spinup() ----
 #------------------------------------------------------------------------#
 # runsteady_spinup(): integrate y forward to steady state under the forcing in
-# `parms`. Error-safe: a solver failure or non-finite result -> converged=FALSE
-# and an NA state, so callers (e.g. the fitter's bracket search) can skip it.
+# `parms`. A solver failure or a non-finite result returns converged = FALSE
+# and an NA state instead of an error, so callers (e.g. the bracket search of
+# the animal fitting) can skip it.
 runsteady_spinup <- function(y, model_fn, parms,
                              max_time = 1e7, stol = 1e-8, verbose = TRUE) {
   ss <- tryCatch(
@@ -48,23 +47,25 @@ runsteady_spinup <- function(y, model_fn, parms,
 #------------------------------------------------------------------------#
 # spinup_equilibrium() ----
 #------------------------------------------------------------------------#
-# spinup_equilibrium(): runsteady on a setup object. Stores obj$init_state_spin
-# and obj$spin_info. warm_start: shared pools override the object's init.
+# spinup_equilibrium(): constant-forcing steady state of a setup object.
+# Stores it in obj$init_state_spin (and solver details in obj$spin_info).
+#   warm_start  starting values for the pools it shares with the object
+#               (e.g. the no-animal equilibrium when solving the treatment)
 spinup_equilibrium <- function(obj, warm_start = NULL,
                                max_time = 1e7, stol = 1e-8, verbose = TRUE) {
   y0 <- obj$working_state
   if (!is.null(warm_start)) {
     shared <- intersect(names(y0), names(warm_start))
-    ok <- shared[is.finite(warm_start[shared])]          # never warm-start from NA
+    ok <- shared[is.finite(warm_start[shared])]          # never start from NA
     y0[ok] <- warm_start[ok]
     if (verbose && length(ok))
       cat(sprintf("  warm-started %d shared pool(s) from a previous equilibrium\n", length(ok)))
   }
 
   obj$parms$climate_forcing <- make_climate_forcing_equilibrium(obj$parms)
-  res <- runsteady_spinup(y0, obj$wrapped_model, obj$parms,
+  res <- runsteady_spinup(y0, obj$model_fn, obj$parms,
                           max_time = max_time, stol = stol, verbose = verbose)
-  obj$parms$climate_forcing <- make_climate_forcing(obj$parms)   # restore seasonal
+  obj$parms$climate_forcing <- make_climate_forcing(obj$parms)   # back to seasonal
 
   obj$init_state_spin <- res$final_state
   obj$spin_info <- list(method = "runsteady", converged = res$converged,
@@ -73,161 +74,10 @@ spinup_equilibrium <- function(obj, warm_start = NULL,
 }
 
 #------------------------------------------------------------------------#
-# save_trajectory_png() ----
+# Helpers for deSolve output ----
 #------------------------------------------------------------------------#
-# save_trajectory_png(): write ALL pools of a deSolve run to a single PNG,
-# sized for the number of panels (default 4 columns).
-save_trajectory_png <- function(out, file, ncol = 4, panel_px = 320, res = 110) {
-  df    <- as.data.frame(out)
-  pools <- setdiff(names(df), "time")
-  np    <- length(pools)
-  ncol  <- min(ncol, np)
-  nrow  <- ceiling(np / ncol)
-  dir.create(dirname(file), showWarnings = FALSE, recursive = TRUE)
-  grDevices::png(file, width = ncol * panel_px, height = nrow * panel_px, res = res)
-  on.exit(grDevices::dev.off())
-  op <- graphics::par(mfrow = c(nrow, ncol), mar = c(3.2, 3.6, 2, 1), mgp = c(2, 0.6, 0))
-  on.exit(graphics::par(op), add = TRUE)
-  yr <- df$time / 365
-  for (p in pools)
-    graphics::plot(yr, df[[p]], type = "l", xlab = "year", ylab = p, main = p)
-  invisible(file)
-}
-
-#------------------------------------------------------------------------#
-# check_stability() ----
-#------------------------------------------------------------------------#
-# check_stability(): is the seasonal limit cycle stationary? Compares the
-# ANNUAL MEAN of each pool over the last full period vs the previous one
-# (means are phase-independent, so an uneven `by` does not create spurious
-# drift). Pools whose mean is below `abs_floor` are flagged negligible and
-# excluded from the convergence decision (so a near-zero pool can't dominate).
-# Returns a table sorted by relative drift.
-#------------------------------------------------------------------------#
-# check_by() ----
-#------------------------------------------------------------------------#
-# check_by(): the output step MUST divide the year, or the seasonal cycle is
-# sampled at a drifting phase and the annual-mean stability test never settles.
-# 365 = 5 x 73, so the only clean steps are 1, 5, 73 and 365. check_stability()
-# interpolates to a daily grid so a bad `by` still gives a correct test, but it
-# costs seasonal resolution, hence the warning.
-valid_by <- c(1, 5, 73, 365)
-check_by <- function(by) {
-  if (!isTRUE(365 %% by == 0))
-    warning("by = ", by, " does not divide 365 (365 = 5 x 73). The seasonal cycle ",
-            "will be sampled at a drifting phase and sharp pools (e.g. C_leaf_herb, ",
-            "whose litterfall pulse is ~30 d wide) will be poorly resolved. ",
-            "Use one of: ", paste(valid_by, collapse = ", "), ".", call. = FALSE)
-  invisible(by)
-}
-
-check_stability <- function(out, period = 365, abs_floor = 1e-3, dt = 1, use_old = FALSE) {
-  df   <- as.data.frame(out)
-  tt   <- df[[1]]
-  cols <- setdiff(names(df), c("time", "mass_balance_check"))
-  tmax <- max(tt)
-
-  if(!use_old){
-    abs_drift <- (df[tmax-period,] - df[(tmax-2*period),])[cols]
-    rel_drift <- (df[tmax-period,] - df[(tmax-2*period),])[cols] / pmax(df[tmax-period,][cols], abs_floor)
-    res <- data.frame(pool = cols, abs_drift = abs(as.numeric(abs_drift)), rel_drift = abs(as.numeric(rel_drift)),
-                      above_floor = T)
-  }else{
-    #------------------------------------------------------------------------#
-    # GRID-INDEPENDENT annual means ----
-    #------------------------------------------------------------------------#
-    # GRID-INDEPENDENT annual means. The raw output grid (seq(0, 365*n_years,
-    # by = by)) only lines up with the year when `by` divides 365 (i.e. by is
-    # 1, 5, 73 or 365). With, say, by = 30 (365/30 = 12.167) consecutive 365-day
-    # windows sample DIFFERENT phases of the seasonal cycle, so the annual mean
-    # wobbles forever and a perfectly converged limit cycle is reported as
-    # drifting -- worst for pools with a big, sharp seasonal swing (C_leaf_herb).
-    # Fix: interpolate every pool onto a uniform `dt`-day grid FIRST, then take
-    # the trapezoidal means. The metric is then correct for any `by`.
-    mean_over <- function(col, t0, t1) {
-      t0 <- max(t0, min(tt))
-      if (t1 - t0 <= 0 || sum(tt >= t0 - 1e-9 & tt <= t1 + 1e-9) < 2) return(NA_real_)
-      g <- seq(t0, t1, by = dt)                       # uniform, year-aligned grid
-      y <- stats::approx(tt, df[[col]], xout = g, rule = 2)$y
-      if (length(g) < 2 || anyNA(y)) return(NA_real_)
-      sum(diff(g) * (utils::head(y, -1) + utils::tail(y, -1)) / 2) / (max(g) - min(g))
-    }
-    
-    if (tmax - min(tt) < 2 * period) {            # fallback: not two full periods yet
-      i2 <- which.min(abs(tt - tmax)); i1 <- which.min(abs(tt - (tmax - period)))
-      m_last <- as.numeric(df[i2, cols]); m_prev <- as.numeric(df[i1, cols])
-    } else {
-      m_last <- vapply(cols, mean_over, numeric(1), t0 = tmax - period,     t1 = tmax)
-      m_prev <- vapply(cols, mean_over, numeric(1), t0 = tmax - 2 * period, t1 = tmax - period)
-    }
-    
-    abs_drift <- abs(m_last - m_prev)
-    rel_drift <- abs_drift / pmax(abs(m_prev), abs_floor)
-    res <- data.frame(pool = cols, mean_prev = m_prev, mean_last = m_last,
-                      abs_drift = abs_drift, rel_drift = rel_drift,
-                      above_floor = abs(m_prev) >= abs_floor)
-  }
-
-  res[order(-res$rel_drift), ]
-}
-
-#------------------------------------------------------------------------#
-# spinup_until_stable() ----
-#------------------------------------------------------------------------#
-# spinup_until_stable(): SEASONAL integration, lengthening until the annual
-# means stop drifting (only meaningful pools count). PNG plots each iteration.
-#   tol        max allowed year-over-year relative drift of annual means
-#   abs_floor  pools with mean below this (g C m-2) are ignored in the test
-spinup_until_stable <- function(init_state, parms, model_fn,
-                                n_years = 100, by = 5,
-                                max_iter = 10, tol = 1e-3, abs_floor = 1e-3,
-                                verbose = TRUE, plot_spinup = TRUE,
-                                plot_dir = "Results/figures") {
-  if (missing(model_fn) || is.null(model_fn))
-    stop("spinup_until_stable(): supply model_fn (e.g. obj$wrapped_model).")
-  check_by(by)
-  state <- init_state
-  parms$climate_forcing <- make_climate_forcing(parms)
-  
-  # t(sapply(1:365, parms$climate_forcing)) %>% as.data.frame() %>% tibble() %>% mutate(doy = 1:365)  %>% pivot_longer(!doy) %>% ggplot(aes(x = doy, y = value)) + geom_point() + facet_wrap(.~name, scales = "free_y")
-
-  for (i in seq_len(max_iter)) {
-    if (verbose) cat("\n--- Seasonal spin-up iteration", i, "(", round(n_years), "yr ) ---\n")
-    times <- seq(0, 365 * n_years, by = by)
-    out   <- deSolve::ode(y = state, times = times, func = model_fn, parms = parms)
-
-    if (plot_spinup)
-      save_trajectory_png(out, file.path(plot_dir,
-        sprintf("spinup_trajectory_%dpools_iter%d_%s_%s.png", length(state), i, model, scenario)))
-
-    stab      <- check_stability(out, abs_floor = abs_floor)
-    use       <- stab[stab$above_floor, ]
-    max_drift <- if (nrow(use)) max(use$rel_drift, na.rm = TRUE) else 0
-    worst     <- if (nrow(use)) use$pool[which.max(use$rel_drift)] else NA
-    if (verbose)
-      cat("Max annual-mean drift:", signif(max_drift, 3), "in", worst,
-          "(", sum(!stab$above_floor), "negligible pools ignored )\n")
-    cat("Annual drift in all pools is: \n")
-    print(stab)
-
-    if (is.finite(max_drift) && max_drift < tol) {
-      if (verbose) cat("Seasonal limit cycle reached.\n")
-      return(list(out = out, final_state = final_state(out), stability = stab,
-                  max_drift = max_drift, converged = TRUE, iterations = i))
-    }
-    state   <- final_state(out)
-    if(i == 3){
-      n_years <- n_years * 5
-    }
-  }
-  if (verbose) cat("Reached max iterations; worst drift", signif(max_drift, 3),
-                   "in", worst, "- inspect the PNGs / raise max_iter or tol.\n")
-  list(out = out, final_state = final_state(out), stability = stab,
-       max_drift = max_drift, converged = FALSE, iterations = max_iter)
-}
-
-# Last row of an ODE output, as a named numeric state vector (drops time and
-# the mass_balance_check column).
+# final_state(): last row of an ODE output as a named state vector (without
+# the time and mass_balance_check columns)
 final_state <- function(out) {
   df   <- as.data.frame(out)
   cols <- setdiff(names(df), c("time", "mass_balance_check"))
@@ -235,55 +85,53 @@ final_state <- function(out) {
   setNames(v, cols)
 }
 
-#------------------------------------------------------------------------#
-# LIMIT-CYCLE SPIN-UP BY SHOOTING / NEWTON ----
-#------------------------------------------------------------------------#
-# A periodically-forced ODE has a limit cycle y*(t) with period P (= 365 d).
-# Plain forward integration ("run for N years until it stops changing") can only
-# approach it at the rate of the SLOWEST eigenvalue of the year-map, so a system
-# with an ~18-yr mode needs many centuries to settle. Instead we solve directly
-# for the periodic orbit:
-#
-#   define the one-year (stroboscopic) map    Phi(y0) = state after 365 d,
-#   the limit cycle start satisfies           G(y0) = Phi(y0) - y0 = 0,
-#   solve G(y0)=0 by Newton:                   y0 <- y0 - (M - I)^{-1} G(y0),
-#   where M = dPhi/dy0 is the monodromy matrix (finite-differenced by
-#   integrating one year per perturbed coordinate).
-#
-# Convergence is Newton-quadratic and INDEPENDENT of the slow eigenvalue: a few
-# one-year integrations, not hundreds of years. Stability of the found cycle is
-# read off for free from the eigenvalues of M (all |lambda| < 1 => stable).
+# check_by(): the output step of a seasonal run must divide the year
+# (365 = 5 x 73: 1, 5, 73 or 365), or yearly outputs fall at drifting dates.
+valid_by <- c(1, 5, 73, 365)
+check_by <- function(by) {
+  if (!isTRUE(365 %% by == 0))
+    warning("by = ", by, " does not divide 365 (365 = 5 x 73), so yearly outputs ",
+            "fall at drifting dates. Use one of: ", paste(valid_by, collapse = ", "), ".",
+            call. = FALSE)
+  invisible(by)
+}
 
-# one-year map: integrate exactly one period and return the end state (ordered
-# to match names(y0)). `by` only sets output density; period end is exact.
+#------------------------------------------------------------------------#
+# Seasonal limit cycle by Newton shooting ----
+#------------------------------------------------------------------------#
+# With seasonal forcing the model settles on a limit cycle with a period of
+# 365 d. Forward integration approaches it only at the rate of the slowest
+# mode (decades here), so the cycle is found directly instead:
+#   Phi(y0)  the state after integrating one year from y0
+#   solve G(y0) = Phi(y0) - y0 = 0 by Newton steps
+#            y0 <- y0 - (M - I)^-1 G(y0),
+#   with M = dPhi/dy0 (the monodromy matrix, by finite differences: one
+#   one-year run per pool).
+# A few one-year runs suffice. The cycle is stable when every eigenvalue of
+# M has modulus < 1 (reported as monodromy_rho).
+
+# .year_map(): integrate exactly one period from y0, return the end state
 .year_map <- function(y0, parms, model_fn, period = 365, by = 5) {
   times <- sort(unique(c(seq(0, period, by = by), period)))
   out   <- deSolve::ode(y = y0, times = times, func = model_fn, parms = parms,
                         atol = 1e-9, rtol = 1e-9)
-  fs <- final_state(out)              # drops time + mass_balance_check
+  fs <- final_state(out)
   fs[names(y0)]
 }
 
-#------------------------------------------------------------------------#
-# spinup_limit_cycle() ----
-#------------------------------------------------------------------------#
 # spinup_limit_cycle(): Newton shooting for the seasonal limit cycle.
-#   y0          starting guess for the cycle's t=0 state (e.g. an equilibrium
-#               from spinup_equilibrium(), or any reasonable state)
-#   model_fn    the derivative function (obj$wrapped_model)
-#   tol         stop when max|Phi(y0)-y0| / max(|y0|, floor) < tol
-#   max_newton  max Newton iterations (each costs length(y0)+1 one-year solves)
-#   damping     step is scaled by this if a full Newton step increases the
-#               residual or drives a pool negative (simple line-search safeguard)
-# Returns the cycle start state, the within-year trajectory, the residual, the
-# monodromy spectral radius (|lambda|max), and convergence flag.
+#   y0          starting guess (e.g. the constant-forcing equilibrium)
+#   tol         stop when max|Phi(y0) - y0| / max(|y0|, floor) < tol
+#   max_newton  maximum Newton iterations
+#   damping     the step is shrunk by this factor while it would increase the
+#               residual or make a pool negative
+# Returns the cycle's start state, the one-year trajectory, the residual, the
+# monodromy spectral radius and whether it converged.
 spinup_limit_cycle <- function(y0, parms, model_fn,
                                period = 365, by = 5,
                                tol = 1e-8, max_newton = 20,
                                fd_rel = 1e-6, floor = 1e-6,
                                damping = 0.5, verbose = TRUE) {
-  if (missing(model_fn) || is.null(model_fn))
-    stop("spinup_limit_cycle(): supply model_fn (e.g. obj$wrapped_model).")
   parms$climate_forcing <- make_climate_forcing(parms)
   y  <- y0
   n  <- length(y)
@@ -302,8 +150,8 @@ spinup_limit_cycle <- function(y0, parms, model_fn,
       break
     }
 
-    # monodromy M = dPhi/dy0 by forward differences (one one-year solve per column)
-    Phi0 <- G + y                                  # Phi(y) = G + y
+    # monodromy matrix by forward differences
+    Phi0 <- G + y
     M <- matrix(0, n, n)
     for (j in seq_len(n)) {
       h  <- fd_rel * max(abs(y[j]), floor)
@@ -312,11 +160,12 @@ spinup_limit_cycle <- function(y0, parms, model_fn,
     }
     rho <- tryCatch(max(Mod(eigen(M, only.values = TRUE)$values)), error = function(e) NA_real_)
 
-    step <- tryCatch(solve(M - I, G), error = function(e) {           # (M-I) dy = G
-      solve(M - I + 1e-8 * I, G)                                      # tiny ridge if singular
+    step <- tryCatch(solve(M - I, G), error = function(e) {
+      solve(M - I + 1e-8 * I, G)                      # tiny ridge if singular
     })
 
-    # damped line search: shrink step until residual drops and stays feasible
+    # damped line search: shrink the step until the residual drops and all
+    # pools stay non-negative
     lam <- 1
     repeat {
       y_new <- y - lam * step
@@ -327,7 +176,7 @@ spinup_limit_cycle <- function(y0, parms, model_fn,
       lam <- lam * damping
       if (lam < 1e-6) break
     }
-    y <- pmax(y_new, 0)                             # clamp tiny negatives from FD
+    y <- pmax(y_new, 0)
     G <- resid_of(y)
   }
 
@@ -341,25 +190,21 @@ spinup_limit_cycle <- function(y0, parms, model_fn,
        iterations = it)
 }
 
-#------------------------------------------------------------------------#
-# dynamic_spinup_newton() ----
-#------------------------------------------------------------------------#
-# dynamic_spinup_newton(): finds the limit cycle by Newton shooting and returns
-# the same shape as dynamic_spinup() (list with final_state / out / converged).
-# Warm-starts from the constant-forcing equilibrium
-# (cheap and close), which makes Newton converge in a handful of iterations.
+# dynamic_spinup_newton(): the seasonal limit cycle of a setup object,
+# started from its constant-forcing equilibrium (obj$init_state_spin) when
+# available, else from `from` or its initial state.
 dynamic_spinup_newton <- function(obj, from = NULL, by = 5,
                                   tol = 1e-8, max_newton = 20, verbose = TRUE) {
   y0 <- if (!is.null(from)) {
     from[names(obj$working_state)]
   } else if (!is.null(obj$init_state_spin)) {
-    obj$init_state_spin[names(obj$working_state)]         # constant-forcing equilibrium
+    obj$init_state_spin[names(obj$working_state)]
   } else {
     obj$working_state
   }
   if (any(is.na(y0))) stop("dynamic_spinup_newton(): start state missing pools of the setup.")
 
-  res <- spinup_limit_cycle(y0, obj$parms, obj$wrapped_model,
+  res <- spinup_limit_cycle(y0, obj$parms, obj$model_fn,
                             by = by, tol = tol, max_newton = max_newton, verbose = verbose)
   if (verbose) {
     cat(sprintf("Newton limit-cycle: residual %.2e, monodromy rho = %.4f (%s), %d iters\n",
@@ -370,4 +215,31 @@ dynamic_spinup_newton <- function(obj, from = NULL, by = 5,
        converged = res$converged, stable = res$stable,
        monodromy_rho = res$monodromy_rho, residual = res$residual,
        iterations = res$iterations, method = "newton_shooting")
+}
+
+#------------------------------------------------------------------------#
+# save_spinup() / load_spinup() ----
+#------------------------------------------------------------------------#
+# Store a spun-up state with what is needed to restart from it (scenario,
+# arm, parameter list, active pools) as Data/spinup/millennial_<scenario>_<arm>.rds.
+save_spinup <- function(obj, state, scenario, arm,
+                        dir = "Data/spinup", tag = NULL) {
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  tag  <- if (is.null(tag)) sprintf("%s_%s_%s", obj$model, scenario, arm) else tag
+  file <- file.path(dir, paste0(tag, ".rds"))
+  saveRDS(list(state = state, model = obj$model, scenario = scenario, arm = arm,
+               parms = obj$parms, active = names(obj$working_state),
+               saved = Sys.time()), file)
+  message("saved spun-up state -> ", file)
+  invisible(file)
+}
+
+# load_spinup(): refuses a file whose pools the model does not have
+load_spinup <- function(file) {
+  x <- readRDS(file)
+  stale <- setdiff(names(x$state), .POOLS_MILLENNIAL)
+  if (length(stale))
+    stop(file, " has pools the model does not have (", paste(stale, collapse = ", "),
+         "). Rerun Scripts/3_followup_analysis.R with do_spinup <- TRUE.", call. = FALSE)
+  x
 }
