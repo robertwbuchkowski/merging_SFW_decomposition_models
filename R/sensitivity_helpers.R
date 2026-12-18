@@ -29,6 +29,20 @@ pretty_param <- function(x, scenario = NULL) {
 }
 
 #------------------------------------------------------------------------#
+# pretty_param_units() ----
+#------------------------------------------------------------------------#
+# Used in: plot_sobol_indices() (R/sobol_variance.R)
+# Needs (set in R/sensitivity_settings.R): param_units
+# pretty_param() label followed by the parameter's units in brackets, e.g.
+# "Aggregate breakdown (d-1)". A unit already written in the label, such as
+# "(%)" or "(proportion)", is replaced. Dimensionless parameters get "(\u2013)".
+pretty_param_units <- function(x, scenario = NULL) {
+  lab <- sub("\\s*\\([^()]*\\)\\s*$", "", pretty_param(x, scenario))
+  u   <- ifelse(x %in% names(param_units), param_units[x], "\u2013")
+  unname(paste0(lab, " (", u, ")"))
+}
+
+#------------------------------------------------------------------------#
 # param_bounds() ----
 #------------------------------------------------------------------------#
 # Used in: called by param_sd_info()

@@ -278,9 +278,11 @@ run_sobol_scenario <- function(scenario, si = 1) {
 # Used in: Scripts/6_sobol_variance_partition.R (section: Figures)
 # First-order (S, dark) and total-effect (ST, light) indices with 95%
 # bootstrap CIs per parameter (the n_top largest ST), one panel per scenario,
-# ordered by ST; animal parameters in orange.
+# ordered by ST; animal parameters in orange. Each parameter is labelled with
+# its units (pretty_param_units()). `ind` is the sobol_indices.csv table.
 plot_sobol_indices <- function(ind, summ, output_use = "pct", n_top = 10) {
   ind  <- ind[ind$output == output_use, , drop = FALSE]
+  ind$label <- pretty_param_units(ind$parameter, ind$scenario)
   summ <- summ[summ$output == output_use, , drop = FALSE]
   # the n_top parameters with the largest ST per scenario
   ind <- ind %>% group_by(scenario) %>%
