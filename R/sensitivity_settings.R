@@ -105,7 +105,7 @@ param_labels <- c(
   psi_matric = "Matric potential", lambda_mat = "Matric sensitivity",
   CUE_T = "CUE temperature slope",
   K_pl = "Depolymerization half-saturation (POC, litter, CWD)",
-  K_lb = "LMWC->microbe half-saturation", K_ld = "LMWC->MAOC max sorption",
+  K_lb = "LMWC->microbe half-saturation", K_ld = "Specific desorption rate for LMWC and MIC",
   alpha_pl = "Depolymerization pre-exponential (POC, litter, CWD)",
   alpha_lb = "LMWC->microbe pre-exponential",
   p1 = "pH sorption coef. 1", p2 = "pH sorption coef. 2",
