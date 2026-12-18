@@ -13,9 +13,10 @@
 #            reference biomasses (fitted by Scripts/1).
 # Values are "value ± SD" when an SD is given, "value (min–max)" when only a
 # range is given, else the value; 3 significant digits; very small or large
-# numbers as "(a ± b) × 10ⁿ". Units are written with superscripts.
+# numbers as "(a ± b) × 10ⁿ". Units are those the model uses (param_unit() in
+# R/setup.R), the same as in the figures.
 #
-# Needs: R/setup.R (rename_scenarios, read_scenario_csv),
+# Needs: R/setup.R (rename_scenarios, read_scenario_csv, param_unit),
 #        R/sensitivity_settings.R + R/sensitivity_helpers.R (pretty_param),
 #        R/compare_functions.R (scenario_labels, order_scenarios).
 
@@ -23,21 +24,6 @@
               "4" = "⁴", "5" = "⁵", "6" = "⁶", "7" = "⁷",
               "8" = "⁸", "9" = "⁹", "-" = "⁻")
 .sup <- function(x) paste(.sup_map[strsplit(as.character(x), "")[[1]]], collapse = "")
-
-# tidy_units(): "m2 (g C)-1 day-1" -> "m² (g C)⁻¹ d⁻¹"
-tidy_units <- function(u) {
-  u <- ifelse(is.na(u), "", trimws(u))
-  u <- sub("^Degrees C$", "°C", u)
-  u <- sub("^Percent$", "%", u)
-  u <- sub("^Proportion$", "proportion", u)
-  u <- gsub("\\bday-1\\b", "d-1", u)
-  u <- gsub("\\byear-1\\b", "yr-1", u)
-  vapply(u, function(s) {
-    m <- gregexpr("(?<=[A-Za-z)])-?[0-9]+", s, perl = TRUE)
-    regmatches(s, m) <- list(vapply(regmatches(s, m)[[1]], .sup, ""))
-    s
-  }, "", USE.NAMES = FALSE)
-}
 
 # fmt_num(): 3 significant digits, no trailing zeros, thousands separator
 .fmt <- function(x, digits = 3) {
@@ -125,7 +111,7 @@ manuscript_parameter_tables <- function(dir = "Data",
       out <- data.frame(
         param     = d$Parameter,
         Parameter = pretty_param(d$Parameter, s),
-        Units     = tidy_units(d$Units),
+        Units     = param_unit(d$Parameter),
         Value     = fmt_value(.num(d$Value), .num(d$SD), .num(d$Min), .num(d$Max)),
         Source    = .clean_ref(d$Reference),
         stringsAsFactors = FALSE)
@@ -137,7 +123,7 @@ manuscript_parameter_tables <- function(dir = "Data",
             out <- rbind(out, data.frame(
               param = fs$param[i],
               Parameter = pretty_param(fs$param[i], s),
-              Units = "–", Value = fmt_value(fs$value[i]),
+              Units = param_unit(fs$param[i]), Value = fmt_value(fs$value[i]),
               Source = "Fitted so that the equilibrium animal biomass matches Table 1",
               stringsAsFactors = FALSE))
           } else {
@@ -178,6 +164,7 @@ manuscript_parameter_tables <- function(dir = "Data",
     t4 <- data.frame(
       Scenario  = ifelse(duplicated(r$scenario), "", lab(r$scenario)),
       Parameter = pretty_param(r$parameter, r$scenario),
+      Units     = param_unit(r$parameter),
       Role      = sub(" \\(.*", "", r$role),
       Default = fmt_value(r$default),
       Range     = paste0(fmt_value(r$lo), " to ", fmt_value(r$hi)),

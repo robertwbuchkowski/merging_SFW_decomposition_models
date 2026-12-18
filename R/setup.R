@@ -321,3 +321,48 @@ zero_nontrophic_effects <- function(obj, params = nontrophic_effect_params, verb
             if (frac > 0) " (k_b / k_frag_litter held at their no-animal values)" else "")
   obj
 }
+
+#------------------------------------------------------------------------#
+# Parameter units ----
+#------------------------------------------------------------------------#
+# Units of each parameter as the model uses them (pools g C m-2, time in days;
+# NPP per year). Used for the units in the Sobol' and identifiability figure
+# labels (pretty_param_units()) and the manuscript tables (Scripts/8). Written with \u escapes so the code stays ASCII: \u00b2 = superscript 2,
+# \u207b\u00b9 = superscript -1, \u00b0 = degree. Parameters not listed
+# (efficiencies, partition fractions, pH, ...) are dimensionless ("\u2013").
+.u_d     <- "d\u207b\u00b9"                                  # d-1
+.u_gm2   <- "g C m\u207b\u00b2"                              # g C m-2
+.u_m2gC  <- "m\u00b2 (g C)\u207b\u00b9"                     # per g C m-2
+.u_m2gCd <- paste(.u_m2gC, .u_d)                              # m2 (g C)-1 d-1
+param_units <- c(
+  # first-order rate constants
+  k_frag_litter = .u_d, k_frag_CWD = .u_d, k_l = .u_d, k_b = .u_d, k_pa = .u_d,
+  k_ma = .u_d, k_mort_root_tree = .u_d, k_mort_root_herb = .u_d,
+  k_exudate_tree = .u_d, k_exudate_intercept = .u_d,
+  K_ld = paste(.u_gm2, .u_d),   # g C m-2 d-1
+  # pre-exponential factors: g C m-2 of substrate per g C m-2 of substrate per day
+  alpha_pl = "g C m\u207b\u00b2 (g C m\u207b\u00b2)\u207b\u00b9 d\u207b\u00b9",
+  alpha_lb = "g C m\u207b\u00b2 (g C m\u207b\u00b2)\u207b\u00b9 d\u207b\u00b9",
+  # density-dependent rates (per g C m-2 of the consumer or of microbes)
+  k_bd = .u_m2gCd, k_exudate_slope = .u_m2gCd,
+  c_earthworm_soil = .u_m2gCd, c_earthworm_litter = .u_m2gCd, d_earthworm = .u_m2gCd,
+  c_detritivores = .u_m2gCd, d_detritivores = .u_m2gCd,
+  c_rootherb = .u_m2gCd, d_rootherb = .u_m2gCd,
+  # non-trophic slopes: relative change in the rate per g C m-2 of animal
+  k_b_slope_pint = .u_m2gC, slope_pint_det_k_frag_litter = .u_m2gC,
+  # half-saturation constants
+  K_pl = .u_gm2, K_lb = .u_gm2,
+  # sorption capacity: Qmax (g C m-2) = depth x BD x clay+silt (%) x p_c
+  p_c = "g C kg\u207b\u00b9 %\u207b\u00b9",
+  # moisture and temperature
+  psi_matric = "kPa", lambda_mat = "kPa\u207b\u00b9", CUE_T = "\u00b0C\u207b\u00b9",
+  MAT = "\u00b0C", T_amp = "\u00b0C", MAtheta = "m\u00b3 m\u207b\u00b3",
+  theta_amp = "m\u00b3 m\u207b\u00b3",
+  # site
+  BD = "kg m\u207b\u00b3", rho_p = "kg m\u207b\u00b3", pct_claysilt = "%",
+  NPP_herb = "g C m\u207b\u00b2 yr\u207b\u00b9", NPP_tree = "g C m\u207b\u00b2 yr\u207b\u00b9")
+
+# param_unit(): the units of each parameter in x ("\u2013" if dimensionless)
+param_unit <- function(x)
+  unname(ifelse(x %in% names(param_units), param_units[x], "\u2013"))
+

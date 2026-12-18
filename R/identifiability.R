@@ -365,7 +365,7 @@ plot_ident_params <- function(prm, design_levels, set = "animal") {
   d <- prm %>% filter(param_set == set) %>%
     group_by(scenario, parameter) %>% mutate(L2_max = max(L2, na.rm = TRUE)) %>% ungroup() %>%
     mutate(design = factor(design, levels = design_levels),
-           label  = pretty_param(parameter, scenario),
+           label  = pretty_param_units(parameter, scenario),
            key    = paste(label, scenario, sep = "___"),
            status = factor(status, levels = c("identifiable", "collinear", "no information")))
   # most sensitive parameters at the top of each panel
